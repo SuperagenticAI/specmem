@@ -159,9 +159,7 @@ class TestOpenSpecAdapterLoadChanges:
         assert proposals
         assert any("theme toggle" in b.text for b in proposals)
 
-    def test_load_archived_change_as_legacy(
-        self, adapter: OpenSpecAdapter, tmp_path: Path
-    ) -> None:
+    def test_load_archived_change_as_legacy(self, adapter: OpenSpecAdapter, tmp_path: Path) -> None:
         """Archived changes should be LEGACY status and tagged archive."""
         _write(
             tmp_path
@@ -201,9 +199,7 @@ class TestOpenSpecAdapterLoadMixed:
         assert "specs" in sources
         assert "add-2fa" in sources
 
-    def test_load_config_yaml_as_knowledge(
-        self, adapter: OpenSpecAdapter, tmp_path: Path
-    ) -> None:
+    def test_load_config_yaml_as_knowledge(self, adapter: OpenSpecAdapter, tmp_path: Path) -> None:
         """Should index context and rules from config.yaml as knowledge."""
         _write(
             tmp_path / "openspec" / "config.yaml",
@@ -304,9 +300,7 @@ rules:
 
         original = OpenSpecAdapter._parse_markdown_file
 
-        def flaky(
-            self: OpenSpecAdapter, file_path: Path, openspec_root: Path
-        ) -> list:
+        def flaky(self: OpenSpecAdapter, file_path: Path, openspec_root: Path) -> list:
             if file_path.parent.name == "bad":
                 raise ValueError("malformed")
             return original(self, file_path, openspec_root)
@@ -390,3 +384,219 @@ class TestOpenSpecAdapterProperties:
         assert found is not None
         assert found.name == "OpenSpec"
         assert found.is_experimental() is False
+
+
+class TestOpenSpecParserRobustness:
+    """Mirrors upstream OpenSpec 1.16.x / 2.x parser fixes."""
+
+    def _load(self, adapter: OpenSpecAdapter, root: Path, rel: str, content: str):
+        _write(root / "openspec" / rel, content)
+        return adapter.load(str(root))
+
+    def test_inline_triple_backticks_do_not_open_fence(
+        self, adapter: OpenSpecAdapter, tmp_path: Path
+    ) -> None:
+        """A line with inline ```code``` must not hide the headings that follow."""
+        blocks = self._load(
+            adapter,
+            tmp_path,
+            "specs/auth/spec.md",
+            "## Purpose\n\nUse ```inline``` code here.\n\n"
+            "### Requirement: Login\nUsers can log in.\n",
+        )
+
+        titles = {t for b in blocks for t in b.tags}
+        assert "requirement_login" in titles
+        assert len(blocks) == 2
+
+    def test_unterminated_inline_fence_on_one_line(
+        self, adapter: OpenSpecAdapter, tmp_path: Path
+    ) -> None:
+        blocks = self._load(
+            adapter,
+            tmp_path,
+            "specs/a/spec.md",
+            "## One\n\nText with ``` stray backticks in prose.\n\n## Two\n\nSecond.\n",
+        )
+        assert len(blocks) == 2
+
+    def test_headings_inside_real_fence_are_not_split(
+        self, adapter: OpenSpecAdapter, tmp_path: Path
+    ) -> None:
+        blocks = self._load(
+            adapter,
+            tmp_path,
+            "specs/a/spec.md",
+            "## One\n\n```bash\n# not a heading\n## also not\n```\n\nAfter fence.\n\n## Two\n\nSecond.\n",
+        )
+        assert len(blocks) == 2
+        assert "# not a heading" in blocks[0].text
+
+    def test_tilde_and_longer_fences(self, adapter: OpenSpecAdapter, tmp_path: Path) -> None:
+        blocks = self._load(
+            adapter,
+            tmp_path,
+            "specs/a/spec.md",
+            "## One\n\n````md\n```\n# nested heading\n```\n````\n\n~~~\n## tilde\n~~~\n\n## Two\n\nSecond.\n",
+        )
+        assert len(blocks) == 2
+
+    def test_requirement_header_without_space(
+        self, adapter: OpenSpecAdapter, tmp_path: Path
+    ) -> None:
+        blocks = self._load(
+            adapter,
+            tmp_path,
+            "specs/a/spec.md",
+            "## Requirements\n\nIntro.\n\n###Requirement: No space\nIt works.\n",
+        )
+        assert len(blocks) == 2
+        assert any("requirement_no_space" in b.tags for b in blocks)
+
+    def test_hashtag_text_is_not_a_heading(self, adapter: OpenSpecAdapter, tmp_path: Path) -> None:
+        blocks = self._load(
+            adapter,
+            tmp_path,
+            "specs/a/spec.md",
+            "## One\n\n#hashtag and #another\n\nBody.\n",
+        )
+        assert len(blocks) == 1
+        assert "#hashtag" in blocks[0].text
+
+    def test_closing_hash_marks_stripped(self, adapter: OpenSpecAdapter, tmp_path: Path) -> None:
+        blocks = self._load(
+            adapter,
+            tmp_path,
+            "specs/a/spec.md",
+            "## Purpose ##\n\nWhy.\n\n### Requirement: X ###\nBody.\n\n## C#\n\nSharp.\n",
+        )
+        tags = [t for b in blocks for t in b.tags]
+        assert "purpose" in tags
+        assert "purpose_" not in tags
+        assert "requirement_x" in tags
+        assert "c" in tags  # "C#" keeps its hash (no space before it); slug drops symbol
+        assert any("Sharp." in b.text for b in blocks)
+
+    def test_frontmatter_parsed_into_tags_not_text(
+        self, adapter: OpenSpecAdapter, tmp_path: Path
+    ) -> None:
+        blocks = self._load(
+            adapter,
+            tmp_path,
+            "specs/a/spec.md",
+            "---\nowner: platform-team\nschema_version: 2\nlabels:\n  - core\n  - auth\n---\n\n"
+            "## Purpose\n\nWhy.\n",
+        )
+        assert len(blocks) == 1
+        tags = blocks[0].tags
+        assert "owner:platform-team" in tags
+        assert "schema_version:2" in tags
+        assert "labels:core" in tags
+        assert "labels:auth" in tags
+        assert "owner" not in blocks[0].text
+        assert "---" not in blocks[0].text
+
+    def test_frontmatter_on_delta_spec(self, adapter: OpenSpecAdapter, tmp_path: Path) -> None:
+        blocks = self._load(
+            adapter,
+            tmp_path,
+            "changes/add-x/specs/auth/spec.md",
+            "---\ndoc_template_version: 1.0\n---\n## ADDED Requirements\n\n"
+            "### Requirement: Y\nThe system SHALL do Y.\n",
+        )
+        assert blocks
+        assert all("doc_template_version:1.0" in b.tags for b in blocks)
+        assert all("doc_template_version" not in b.text for b in blocks)
+        assert all(b.type == SpecType.REQUIREMENT for b in blocks)
+
+    def test_frontmatter_only_file_yields_nothing(
+        self, adapter: OpenSpecAdapter, tmp_path: Path
+    ) -> None:
+        blocks = self._load(adapter, tmp_path, "specs/a/spec.md", "---\nowner: x\n---\n")
+        assert blocks == []
+
+    def test_invalid_yaml_frontmatter_is_dropped_not_leaked(
+        self, adapter: OpenSpecAdapter, tmp_path: Path
+    ) -> None:
+        blocks = self._load(
+            adapter,
+            tmp_path,
+            "specs/a/spec.md",
+            "---\nowner: [unclosed\n---\n\n## Purpose\n\nWhy.\n",
+        )
+        assert len(blocks) == 1
+        assert "unclosed" not in blocks[0].text
+
+    def test_thematic_break_is_not_frontmatter(
+        self, adapter: OpenSpecAdapter, tmp_path: Path
+    ) -> None:
+        blocks = self._load(
+            adapter,
+            tmp_path,
+            "specs/a/spec.md",
+            "---\n\nSome prose between rules.\n\n---\n\n## Purpose\n\nWhy.\n",
+        )
+        assert [b.text for b in blocks] == ["Why."]
+        assert not any(t.startswith("Some") for b in blocks for t in b.tags)
+
+    def test_requirement_header_blocks_frontmatter_detection(
+        self, adapter: OpenSpecAdapter, tmp_path: Path
+    ) -> None:
+        blocks = self._load(
+            adapter,
+            tmp_path,
+            "specs/a/spec.md",
+            "---\nkey: value\n### Requirement: Hidden\nMust stay visible.\n---\n",
+        )
+        assert len(blocks) == 1
+        assert "Must stay visible." in blocks[0].text
+        assert "requirement_hidden" in blocks[0].tags
+        assert "key:value" not in blocks[0].tags
+
+    def test_crlf_and_bom_frontmatter(self, adapter: OpenSpecAdapter, tmp_path: Path) -> None:
+        path = tmp_path / "openspec" / "specs" / "a" / "spec.md"
+        path.parent.mkdir(parents=True)
+        path.write_bytes("\ufeff---\r\nowner: x\r\n---\r\n## Purpose\r\n\r\nWhy.\r\n".encode())
+        blocks = adapter.load(str(tmp_path))
+        assert len(blocks) == 1
+        assert "owner:x" in blocks[0].tags
+
+    def test_symlinked_spec_file_loads(self, adapter: OpenSpecAdapter, tmp_path: Path) -> None:
+        real = _write(tmp_path / "shared" / "auth.md", "## Purpose\n\nShared auth spec.\n")
+        link_dir = tmp_path / "openspec" / "specs" / "auth"
+        link_dir.mkdir(parents=True)
+        (link_dir / "spec.md").symlink_to(real)
+
+        blocks = adapter.load(str(tmp_path))
+
+        assert [b.text for b in blocks] == ["Shared auth spec."]
+        assert blocks[0].source.endswith("specs/auth/spec.md")
+
+    def test_symlinked_openspec_dir_loads(self, adapter: OpenSpecAdapter, tmp_path: Path) -> None:
+        _write(
+            tmp_path / "elsewhere" / "specs" / "a" / "spec.md",
+            "## Purpose\n\nLinked tree.\n",
+        )
+        project = tmp_path / "project"
+        project.mkdir()
+        (project / "openspec").symlink_to(tmp_path / "elsewhere", target_is_directory=True)
+
+        assert adapter.detect(str(project)) is True
+        assert [b.text for b in adapter.load(str(project))] == ["Linked tree."]
+
+    def test_symlinked_spec_directory_loads(self, adapter: OpenSpecAdapter, tmp_path: Path) -> None:
+        _write(tmp_path / "shared" / "billing" / "spec.md", "## Purpose\n\nBilling.\n")
+        specs = tmp_path / "openspec" / "specs"
+        specs.mkdir(parents=True)
+        (specs / "billing").symlink_to(tmp_path / "shared" / "billing", target_is_directory=True)
+
+        assert [b.text for b in adapter.load(str(tmp_path))] == ["Billing."]
+
+    def test_symlink_cycle_does_not_hang(self, adapter: OpenSpecAdapter, tmp_path: Path) -> None:
+        domain = tmp_path / "openspec" / "specs" / "a"
+        _write(domain / "spec.md", "## Purpose\n\nCycle safe.\n")
+        (domain / "loop").symlink_to(tmp_path / "openspec" / "specs", target_is_directory=True)
+
+        blocks = adapter.load(str(tmp_path))
+
+        assert any(b.text == "Cycle safe." for b in blocks)

@@ -119,6 +119,24 @@ Cursor). Blocks are tagged `openspec` plus path-derived slugs. Files under
 `changes/archive/` are loaded as `legacy`. Junk directories and
 `openspec/schemas/` are skipped.
 
+Parser behavior follows the upstream OpenSpec 1.16.x / 2.x fixes:
+
+- Fenced code blocks (backtick or tilde) are tracked per line, so `#` lines inside
+  a fence are not headings and inline triple backticks inside a line do not open a
+  fence.
+- `###Requirement:` headers without a space after the hashes are recognized.
+- Closing hash marks are removed from headings (`## Purpose ##` becomes `Purpose`).
+- Leading YAML frontmatter in spec and delta files (OpenSpec 2.1.1) is parsed into
+  `key:value` tags (lists become one tag per item, capped) and never copied into
+  block text. A frontmatter block needs a `---` opener on line 1, a closing `---`,
+  and a first entry that looks like a mapping key.
+- Symlinked `spec.md` files, symlinked spec directories, and a symlinked
+  `openspec/` directory are loaded, with protection against symlink cycles.
+
+OpenSpec 2.x moved agent commands to `.agents/skills`. The `openspec/specs` and
+`openspec/changes` layout is unchanged, and those skills are indexed by the
+guidelines scanner.
+
 ### Configuration
 
 ```toml

@@ -9,6 +9,13 @@ docs around v1.12.x):
 - ``openspec/changes/**`` — change folders with proposal/design/tasks/delta specs
 - ``openspec/config.yaml`` — optional project planning context (indexed lightly)
 
+Parser behavior mirrors upstream OpenSpec parser fixes (1.16.x / 2.x):
+fenced code blocks are tracked per line (inline triple backticks do not open a
+fence), ``###Requirement:`` headers without a space and headings with closing
+``#`` marks (``## Purpose ##``) are recognized, leading YAML frontmatter is
+parsed into tags instead of leaking into text, and symlinked spec files or
+directories are followed (with cycle protection).
+
 Marked stable: the directory layout and artifact filenames are documented and
 stable enough for first-class support (same bar as Kiro / AGENTS.md).
 """
@@ -27,6 +34,16 @@ from specmem.core.specir import SpecBlock, SpecStatus, SpecType
 
 
 logger = logging.getLogger(__name__)
+
+# ATX heading: 1-3 hashes followed by whitespace, or (as upstream accepts)
+# directly by a ``Requirement:`` / ``Scenario:`` label (``###Requirement: X``).
+_HEADING_RE = re.compile(r"^(#{1,3})(?:[ \t]+|(?=(?:Requirement|Scenario):))(.*?)\s*$")
+_CLOSING_HASHES_RE = re.compile(r"(?:^|[ \t]+)#+[ \t]*$")
+_FENCE_OPEN_RE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
+# First entry of a frontmatter block must look like a YAML mapping key.
+_FM_KEY_RE = re.compile(r'^(?:"[^"]+"|\'[^\']+\'|[\w.-]+)\s*:(?:\s|$)')
+_MAX_FM_TAGS = 12
+_MAX_FM_TAG_LEN = 80
 
 
 class OpenSpecAdapter(SpecAdapter):
@@ -145,24 +162,30 @@ class OpenSpecAdapter(SpecAdapter):
         directory: Path,
         seen: set[Path],
         found: list[Path],
+        ancestors: frozenset[Path] = frozenset(),
     ) -> None:
         try:
-            entries = list(directory.iterdir())
+            real = directory.resolve()
+            if real in ancestors:
+                return  # symlink cycle
+            ancestors = ancestors | {real}
+            entries = sorted(directory.iterdir())
         except OSError as e:
             logger.warning(f"Failed to read directory {directory}: {e}")
             return
 
         for entry in entries:
             try:
+                # is_dir / is_file follow symlinks, so symlinked spec.md files
+                # and symlinked directories are indexed under their link path.
                 if entry.is_dir():
                     if entry.name in self.SKIP_DIRS:
                         continue
-                    self._walk_markdown(openspec_root, entry, seen, found)
+                    self._walk_markdown(openspec_root, entry, seen, found, ancestors)
                 elif entry.is_file() and entry.suffix.lower() in self.MARKDOWN_SUFFIXES:
-                    key = entry.resolve()
-                    if key in seen:
+                    if entry in seen:
                         continue
-                    seen.add(key)
+                    seen.add(entry)
                     found.append(entry)
             except OSError as e:
                 logger.warning(f"Failed to inspect {entry}: {e}")
@@ -188,9 +211,17 @@ class OpenSpecAdapter(SpecAdapter):
         if not content.strip():
             return blocks
 
+        frontmatter, body = self._split_frontmatter(content)
+        if frontmatter is not None:
+            content = body
+            if not content.strip():
+                return blocks
+
         spec_type = self._infer_type(file_path, openspec_root)
         status = self._infer_status(file_path, openspec_root)
         base_tags = self._path_tags(file_path, openspec_root)
+        if frontmatter:
+            base_tags.extend(t for t in self._frontmatter_tags(frontmatter) if t not in base_tags)
 
         sections = self._extract_sections(content)
 
@@ -212,7 +243,7 @@ class OpenSpecAdapter(SpecAdapter):
                         pinned=False,
                     )
                 )
-        elif re.search(r"^#{1,3}\s+.+", content, re.MULTILINE):
+        elif any(self._match_heading(line) for line in content.split("\n")):
             # Headings exist but no usable body text
             return blocks
         else:
@@ -431,25 +462,28 @@ class OpenSpecAdapter(SpecAdapter):
         return text if text != title else ""
 
     def _extract_sections(self, content: str) -> list[dict[str, str]]:
-        """Split content on markdown # / ## / ### headings."""
+        """Split content on markdown # / ## / ### headings.
+
+        Headings inside fenced code blocks are ignored. A fence only opens on a
+        line that starts with three or more backticks or tildes, so inline
+        triple backticks in prose never toggle fence state.
+        """
         sections: list[dict[str, str]] = []
-        header_pattern = r"^(#{1,3})\s+(.+)$"
 
         current_section: dict[str, str] | None = None
         current_content: list[str] = []
+        fence: tuple[str, int] | None = None
 
         for line in content.split("\n"):
-            header_match = re.match(header_pattern, line)
-            if header_match:
+            fence = self._update_fence(line, fence)
+            heading = None if fence is not None else self._match_heading(line)
+            if heading is not None and not self._is_fence_line(line):
                 if current_section is not None:
                     current_section["content"] = "\n".join(current_content).strip()
                     if current_section["content"]:
                         sections.append(current_section)
 
-                current_section = {
-                    "title": header_match.group(2).strip(),
-                    "content": "",
-                }
+                current_section = {"title": heading, "content": ""}
                 current_content = []
             else:
                 current_content.append(line)
@@ -460,6 +494,100 @@ class OpenSpecAdapter(SpecAdapter):
                 sections.append(current_section)
 
         return sections
+
+    @staticmethod
+    def _match_heading(line: str) -> str | None:
+        """Return the heading title for an ATX heading line, else None."""
+        match = _HEADING_RE.match(line)
+        if not match:
+            return None
+        title = _CLOSING_HASHES_RE.sub("", match.group(2)).strip()
+        return title or None
+
+    @staticmethod
+    def _is_fence_line(line: str) -> bool:
+        return _FENCE_OPEN_RE.match(line) is not None
+
+    @staticmethod
+    def _update_fence(line: str, fence: tuple[str, int] | None) -> tuple[str, int] | None:
+        """Advance fenced-code state for one line (CommonMark rules, simplified)."""
+        match = _FENCE_OPEN_RE.match(line)
+        if fence is None:
+            if not match:
+                return None
+            marker, rest = match.group(1), match.group(2)
+            if marker[0] == "`" and "`" in rest:
+                return None  # inline code span such as ```x```, not a fence
+            return (marker[0], len(marker))
+        # Inside a fence: only a bare closing run of the same char closes it.
+        if match and match.group(1)[0] == fence[0] and not match.group(2).strip():
+            if len(match.group(1)) >= fence[1]:
+                return None
+        return fence
+
+    @staticmethod
+    def _split_frontmatter(content: str) -> tuple[dict[str, Any] | None, str]:
+        """Split leading YAML frontmatter from markdown.
+
+        Mirrors upstream OpenSpec detection: ``---`` on the first line, a closing
+        ``---``, a first entry that looks like a mapping key, and no heading
+        before the closing delimiter. Returns (parsed dict or None, body).
+        """
+        text = content.lstrip("\ufeff").replace("\r\n", "\n")
+        lines = text.split("\n")
+        if not lines or lines[0].rstrip() != "---":
+            return None, content
+
+        saw_key = False
+        saw_comment = False
+        end = 0
+        for i in range(1, len(lines)):
+            line = lines[i]
+            if re.match(r"^#{2,6}(?:\s|$)", line) or re.match(r"^###\s*Requirement:", line):
+                return None, content
+            if line.rstrip() == "---":
+                end = i + 1 if (saw_key or not saw_comment) else 0
+                break
+            if saw_key or not line.strip():
+                continue
+            if line.lstrip().startswith("#"):
+                saw_comment = True
+                continue
+            if not _FM_KEY_RE.match(line):
+                return None, content
+            saw_key = True
+        if not end:
+            return None, content
+
+        block = "\n".join(lines[1 : end - 1])
+        body = "\n".join(lines[end:])
+        try:
+            parsed = yaml.safe_load(block)
+        except yaml.YAMLError as e:
+            logger.warning(f"Failed to parse OpenSpec frontmatter: {e}")
+            parsed = None
+        return (parsed if isinstance(parsed, dict) else {}), body
+
+    @staticmethod
+    def _frontmatter_tags(frontmatter: dict[str, Any]) -> list[str]:
+        """Map scalar / list frontmatter values to ``key:value`` tags."""
+        tags: list[str] = []
+        for key, value in frontmatter.items():
+            items = value if isinstance(value, (list, tuple)) else [value]
+            for item in items:
+                if item is None or isinstance(item, (dict, list, tuple)):
+                    continue
+                text = str(item).strip()
+                if not text:
+                    continue
+                tag = f"{str(key).strip()}:{text}"
+                if len(tag) > _MAX_FM_TAG_LEN:
+                    tag = tag[: _MAX_FM_TAG_LEN - 3] + "..."
+                if tag not in tags:
+                    tags.append(tag)
+                if len(tags) >= _MAX_FM_TAGS:
+                    return tags
+        return tags
 
     @staticmethod
     def _slug(title: str) -> str:

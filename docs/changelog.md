@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - N/A
 
 ### Fixed
-- N/A
+- OpenSpec adapter parser robustness (mirrors OpenSpec 1.16.x / 2.x fixes): inline triple backticks no longer open a fenced block, `###Requirement:` headers without a space, closing `#` marks on headings, YAML frontmatter parsed into tags instead of leaking into text, and symlinked spec files or directories load with cycle protection. Towards #11.
 
 ---
 
