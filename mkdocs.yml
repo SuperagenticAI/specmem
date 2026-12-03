@@ -221,6 +221,7 @@ nav:
     - Agent Integration: advanced/agent-integration.md
     - Agent Memory Patterns: advanced/agent-memory-patterns.md
     - Cue-Anchored Delivery: advanced/cue-anchored-delivery.md
+    - MCP Protocol Compatibility: advanced/mcp-protocol.md
   - CI/CD:
     - GitHub Action: github-action.md
   - Reference:

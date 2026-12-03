@@ -178,34 +178,21 @@ async def run_stdio_server(workspace_path: Path | str = ".") -> None:
 
     logger.info("SpecMem MCP server started")
 
+    from specmem.mcp.protocol import handle_line
+
     while True:
         try:
             line = await reader.readline()
             if not line:
                 break
+            text = line.decode().strip()
+            if not text:
+                continue
 
-            request = json.loads(line.decode())
-            method = request.get("method", "")
-
-            if method == "initialize":
-                response = await server.initialize()
-            elif method == "tools/list":
-                response = {"tools": server.get_tools()}
-            elif method == "tools/call":
-                params = request.get("params", {})
-                tool_name = params.get("name", "")
-                arguments = params.get("arguments", {})
-                response = await server.handle_tool_call(tool_name, arguments)
-            else:
-                response = {"error": "unknown_method", "method": method}
-
-            # Write response
-            response_json = json.dumps({"id": request.get("id"), "result": response})
-            writer.write((response_json + "\n").encode())
-            await writer.drain()
-
-        except json.JSONDecodeError as e:
-            logger.error(f"Invalid JSON: {e}")
+            response = await handle_line(server, text)
+            if response is not None:
+                writer.write((json.dumps(response) + "\n").encode())
+                await writer.drain()
         except Exception as e:
             logger.error(f"Server error: {e}")
 
