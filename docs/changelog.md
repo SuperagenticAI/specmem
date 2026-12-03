@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - N/A
 
 ### Changed
-- N/A
+- Claude SpecAdapter modernized and marked stable: `CLAUDE.md` (root and nested), `.claude/CLAUDE.md`, `CLAUDE.local.md`, and `.claude/rules/**/*.md` with `paths:` frontmatter mapped into tags and text. XML and `project.claude` parsing kept as legacy. `.claude/skills` stays with the guidelines scanner. Towards #11.
 
 ### Fixed
 - N/A

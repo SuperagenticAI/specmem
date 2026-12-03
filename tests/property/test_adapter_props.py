@@ -791,12 +791,12 @@ class TestClaudeFileDetection:
         adapter = ClaudeAdapter()
         assert adapter.detect(str(tmp_path)) is False
 
-    def test_claude_is_experimental(self) -> None:
-        """Claude adapter must be marked as experimental."""
+    def test_claude_is_stable(self) -> None:
+        """Claude adapter is stable (CLAUDE.md and .claude/rules are documented formats)."""
         from specmem.adapters.claude import ClaudeAdapter
 
         adapter = ClaudeAdapter()
-        assert adapter.is_experimental() is True
+        assert adapter.is_experimental() is False
 
     def test_parse_xml_project(self, tmp_path: Path) -> None:
         """Claude adapter parses XML project files."""
@@ -988,14 +988,14 @@ class TestAdapterRegistration:
         experimental = get_experimental_adapters()
         experimental_names = [a.name.lower() for a in experimental]
 
-        # Tessl, SpecKit, Cursor, Claude should be experimental
+        # Tessl, SpecKit, Cursor should be experimental
         assert "tessl" in experimental_names
         assert "speckit" in experimental_names
         assert "cursor" in experimental_names
-        assert "claude" in experimental_names
 
-        # Kiro, AGENTS.md, and OpenSpec should NOT be experimental
+        # Kiro, AGENTS.md, Claude, and OpenSpec should NOT be experimental
         assert "kiro" not in experimental_names
+        assert "claude" not in experimental_names
         assert "agents.md" not in experimental_names
         assert "openspec" not in experimental_names
 
