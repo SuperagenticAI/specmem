@@ -8,6 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- N/A
+
+### Changed
+- N/A
+
+### Fixed
+- N/A
+
+
+
+### Added
+- Gemini CLI `.gemini/skills/*/SKILL.md` Agent Skills alias. Towards #11.
 - Agent Skills aliases for Cursor (`.cursor/skills/*/SKILL.md`) and GitHub Copilot (`.github/skills/*/SKILL.md`), both documented as project skill roots by their vendors. Towards #11.
 - Cue-anchored delivery experiment (Towards #16): stronger `session_start` and
   path-cue Kiro hooks via `specmem guidelines context`, plus MCP `specmem_cues`
@@ -22,17 +34,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   delivery path.
 - MCP server is now valid JSON-RPC 2.0 and aligned with MCP 2026-07-28: `server/discover`, per-request `_meta` protocol version with `-32022` errors, `resultType`/`ttlMs`/`cacheScope` on results, `tools/call` content arrays with `structuredContent`, `-32602` for unknown tools and resources, and a `specmem://tldr` resource. `initialize` still works for legacy clients. Behavior change: responses are now spec-shaped (see docs/advanced/mcp-protocol.md). Towards #11.
 
-### Deprecated
-- N/A
-
-### Removed
-- N/A
-
 ### Fixed
 - OpenSpec adapter parser robustness (mirrors OpenSpec 1.16.x / 2.x fixes): inline triple backticks no longer open a fenced block, `###Requirement:` headers without a space, closing `#` marks on headings, YAML frontmatter parsed into tags instead of leaking into text, and symlinked spec files or directories load with cycle protection. Towards #11.
-
-### Security
-- N/A
 
 ## [0.2.5] - 2026-09-08
 
