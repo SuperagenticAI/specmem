@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- N/A
+- Agent Skills aliases for Cursor (`.cursor/skills/*/SKILL.md`) and GitHub Copilot (`.github/skills/*/SKILL.md`), both documented as project skill roots by their vendors. Towards #11.
 
 ### Changed
 - N/A
