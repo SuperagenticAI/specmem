@@ -446,7 +446,7 @@ Or deploy to GitHub Pages with the dashboard action:
 | Framework | Adapter | File Patterns |
 |-----------|---------|---------------|
 | **AGENTS.md** (AAIF) | `agents.md` | `**/AGENTS.md`, `**/AGENT.md` |
-| Claude Code | `claude` | `Claude.md`, `CLAUDE.md` |
+| Claude Code | `claude` | `CLAUDE.md` (root or nested), `.claude/CLAUDE.md`, `CLAUDE.local.md`, `.claude/rules/**/*.md` (legacy: `claude_project.xml`, `.claude/**/*.xml`, `project.claude`) |
 | Cursor | `cursor` | `.cursorrules`, `cursor.rules`, `.cursor/rules/*.mdc` |
 
 Codex, Factory, Warp, Cursor, OpenCode, Amp, and Aider consume **AGENTS.md**
