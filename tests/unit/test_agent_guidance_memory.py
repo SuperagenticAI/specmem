@@ -13,6 +13,8 @@ from specmem.guidelines.scanner import GuidelinesScanner
 if TYPE_CHECKING:
     from pathlib import Path
 
+import pytest
+
 
 def test_scanner_finds_modern_agent_guidance_files(tmp_path: Path) -> None:
     (tmp_path / "AGENTS.md").write_text("# Agent Rules\n\nKeep changes scoped.")
@@ -356,6 +358,53 @@ def test_gemini_skills_flow_into_skill_context(tmp_path: Path) -> None:
     context = aggregator.build_context(task="review code changes")
 
     assert [g.source_type for g in context["skills"]] == [SourceType.GEMINI_SKILL]
+
+
+@pytest.mark.parametrize(
+    ("rel", "kind", "source_type"),
+    [
+        (".cursor/skills", "cursor_skill", SourceType.CURSOR_SKILL),
+        (".github/skills", "copilot_skill", SourceType.COPILOT_SKILL),
+    ],
+)
+def test_scanner_finds_cursor_and_copilot_skills(
+    tmp_path: Path, rel: str, kind: str, source_type: SourceType
+) -> None:
+    """Cursor and Copilot native skill roots are discovered as aliases."""
+    skill_dir = tmp_path / rel / "deploy"
+    skill_dir.mkdir(parents=True)
+    (skill_dir / "SKILL.md").write_text(
+        "---\nname: deploy\ndescription: Deploy the app\n---\n# Deploy\n\nShip it."
+    )
+
+    scanned = GuidelinesScanner(tmp_path).scan()
+    guidelines = GuidelinesParser().parse_file(scanned[kind][0], kind)
+
+    assert len(scanned[kind]) == 1
+    assert guidelines[0].source_type == source_type
+    assert guidelines[0].title == "deploy"
+    assert "agentskills" in guidelines[0].tags
+
+
+@pytest.mark.parametrize(
+    ("rel", "source_type"),
+    [
+        (".cursor/skills", SourceType.CURSOR_SKILL),
+        (".github/skills", SourceType.COPILOT_SKILL),
+    ],
+)
+def test_cursor_and_copilot_skills_flow_into_skill_context(
+    tmp_path: Path, rel: str, source_type: SourceType
+) -> None:
+    skill = tmp_path / rel / "review" / "SKILL.md"
+    skill.parent.mkdir(parents=True)
+    skill.write_text(
+        "---\nname: review\ndescription: Review code changes\n---\n# Review\n\nFind regressions."
+    )
+
+    context = GuidelinesAggregator(tmp_path).build_context(task="review code changes")
+
+    assert [g.source_type for g in context["skills"]] == [source_type]
 
 
 def test_legacy_codex_skills_still_discovered(tmp_path: Path) -> None:
