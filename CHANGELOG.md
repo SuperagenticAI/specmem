@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `session_start`; path and session hooks prefer deterministic CLI surfaces.
 - MCP `specmem_context` / `specmem_tldr` descriptions note hooks as the primary
   delivery path.
+- MCP server is now valid JSON-RPC 2.0 and aligned with MCP 2026-07-28: `server/discover`, per-request `_meta` protocol version with `-32022` errors, `resultType`/`ttlMs`/`cacheScope` on results, `tools/call` content arrays with `structuredContent`, `-32602` for unknown tools and resources, and a `specmem://tldr` resource. `initialize` still works for legacy clients. Behavior change: responses are now spec-shaped (see docs/advanced/mcp-protocol.md). Towards #11.
 
 ### Deprecated
 - N/A

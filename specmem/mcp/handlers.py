@@ -249,7 +249,6 @@ class ToolHandlers:
                 "message": str(e),
             }
 
-
     @staticmethod
     def _summarize_guideline(guideline: Any) -> dict[str, Any]:
         """Serialize a Guideline for cue delivery responses."""
