@@ -8,10 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- N/A
+- Cue-anchored delivery experiment (Towards #16): stronger `session_start` and
+  path-cue Kiro hooks via `specmem guidelines context`, plus MCP `specmem_cues`
+  for harness-friendly pinned / path-matched injection without inventing a
+  query. Design note: `docs/advanced/cue-anchored-delivery.md`.
 
 ### Changed
 - Claude SpecAdapter modernized and marked stable: `CLAUDE.md` (root and nested), `.claude/CLAUDE.md`, `CLAUDE.local.md`, and `.claude/rules/**/*.md` with `paths:` frontmatter mapped into tags and text. XML and `project.claude` parsing kept as legacy. `.claude/skills` stays with the guidelines scanner. Towards #11.
+- Kiro hook generator no longer uses a vague NL `specmem query` on
+  `session_start`; path and session hooks prefer deterministic CLI surfaces.
+- MCP `specmem_context` / `specmem_tldr` descriptions note hooks as the primary
+  delivery path.
 
 ### Deprecated
 - N/A
