@@ -32,7 +32,7 @@ specmem guidelines [OPTIONS] [COMMAND]
 | `--no-samples` | Exclude sample guidelines |
 
 Valid source types include `agents`, `agents_skill`, `factory_skill`, `claude`,
-`claude_skill`, `codex_skill` (legacy), `copilot`, `cursor`, `gemini`, `opencode`,
+`claude_skill`, `codex_skill` (legacy), `cursor_skill`, `copilot_skill`, `copilot`, `cursor`, `gemini`, `opencode`,
 `qwen`, and `steering`.
 
 ## Examples
@@ -229,6 +229,8 @@ SpecMem reads these agent guidance sources:
 | Claude | `CLAUDE.md`, `.claude/skills/*/SKILL.md` |
 | Codex skills (legacy) | `.codex/skills/*/SKILL.md` |
 | Gemini skills | `.gemini/skills/*/SKILL.md` (Gemini CLI native alias) |
+| Cursor skills | `.cursor/skills/*/SKILL.md` (Cursor native alias) |
+| Copilot skills | `.github/skills/*/SKILL.md` (GitHub Copilot native alias) |
 | Cursor | `.cursorrules`, `cursor.rules`, `.cursor/rules/*.mdc` |
 | GitHub Copilot | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` |
 | Gemini CLI | `GEMINI.md`, `.gemini/skills/*/SKILL.md` |

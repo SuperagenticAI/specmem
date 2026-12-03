@@ -16,6 +16,8 @@ SpecMem detects and parses guidelines from:
 | **Factory skills** | `.factory/skills/*/SKILL.md` | Factory Agent Skills (+ `.agents/skills` compat) |
 | **Claude skills** | `.claude/skills/*/SKILL.md` | Claude procedural skills |
 | **Codex skills (legacy)** | `.codex/skills/*/SKILL.md` | Legacy Codex path; prefer `.agents/skills` |
+| **Cursor skills** | `.cursor/skills/*/SKILL.md` | Cursor native skills path; prefer `.agents/skills` when sharing |
+| **Copilot skills** | `.github/skills/*/SKILL.md` | GitHub Copilot project skills path; prefer `.agents/skills` when sharing |
 | **Gemini skills** | `.gemini/skills/*/SKILL.md` | Gemini CLI native skills path; prefer `.agents/skills` when sharing |
 
 ## Viewing Guidelines

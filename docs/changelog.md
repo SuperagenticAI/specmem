@@ -8,13 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- N/A
+- Agent Skills aliases for Cursor (`.cursor/skills/*/SKILL.md`) and GitHub Copilot (`.github/skills/*/SKILL.md`), both documented as project skill roots by their vendors. Towards #11.
 
 ### Changed
 - MCP server is now valid JSON-RPC 2.0 and aligned with MCP 2026-07-28: `server/discover`, per-request `_meta` protocol version with `-32022` errors, `resultType`/`ttlMs`/`cacheScope` on results, `tools/call` content arrays with `structuredContent`, `-32602` for unknown tools and resources, and a `specmem://tldr` resource. `initialize` still works for legacy clients. Behavior change: responses are now spec-shaped (see docs/advanced/mcp-protocol.md). Towards #11.
+- Claude SpecAdapter modernized and marked stable: `CLAUDE.md` (root and nested), `.claude/CLAUDE.md`, `CLAUDE.local.md`, and `.claude/rules/**/*.md` with `paths:` frontmatter mapped into tags and text. XML and `project.claude` parsing kept as legacy. `.claude/skills` stays with the guidelines scanner. Towards #11.
 
 ### Fixed
-- N/A
+- OpenSpec adapter parser robustness (mirrors OpenSpec 1.16.x / 2.x fixes): inline triple backticks no longer open a fenced block, `###Requirement:` headers without a space, closing `#` marks on headings, YAML frontmatter parsed into tags instead of leaking into text, and symlinked spec files or directories load with cycle protection. Towards #11.
 
 ---
 

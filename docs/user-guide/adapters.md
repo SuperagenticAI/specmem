@@ -18,7 +18,7 @@ SpecMem adapters parse specifications from various AI coding agent frameworks.
 | Framework | Adapter | File Patterns |
 |-----------|---------|---------------|
 | **AGENTS.md** (AAIF) | `agents.md` | `**/AGENTS.md`, `**/AGENT.md` |
-| Claude Code | `claude` | `Claude.md`, `CLAUDE.md` |
+| Claude Code | `claude` | `CLAUDE.md` (root or nested), `.claude/CLAUDE.md`, `CLAUDE.local.md`, `.claude/rules/**/*.md` (legacy: `claude_project.xml`, `.claude/**/*.xml`, `project.claude`) |
 | Cursor | `cursor` | `.cursorrules`, `cursor.rules`, `.cursor/rules/*.mdc` |
 
 Codex, Factory, Warp, Cursor, OpenCode, Amp, and Aider consume **AGENTS.md**.
@@ -119,6 +119,24 @@ Cursor). Blocks are tagged `openspec` plus path-derived slugs. Files under
 `changes/archive/` are loaded as `legacy`. Junk directories and
 `openspec/schemas/` are skipped.
 
+Parser behavior follows the upstream OpenSpec 1.16.x / 2.x fixes:
+
+- Fenced code blocks (backtick or tilde) are tracked per line, so `#` lines inside
+  a fence are not headings and inline triple backticks inside a line do not open a
+  fence.
+- `###Requirement:` headers without a space after the hashes are recognized.
+- Closing hash marks are removed from headings (`## Purpose ##` becomes `Purpose`).
+- Leading YAML frontmatter in spec and delta files (OpenSpec 2.1.1) is parsed into
+  `key:value` tags (lists become one tag per item, capped) and never copied into
+  block text. A frontmatter block needs a `---` opener on line 1, a closing `---`,
+  and a first entry that looks like a mapping key.
+- Symlinked `spec.md` files, symlinked spec directories, and a symlinked
+  `openspec/` directory are loaded, with protection against symlink cycles.
+
+OpenSpec 2.x moved agent commands to `.agents/skills`. The `openspec/specs` and
+`openspec/changes` layout is unchanged, and those skills are indexed by the
+guidelines scanner.
+
 ### Configuration
 
 ```toml
@@ -211,11 +229,39 @@ These adapters support popular commercial AI coding assistants.
 
 ## Claude Code Adapter
 
-Parses Claude Code's markdown-based specifications.
+Parses Claude Code's project instruction files. This adapter is **stable**.
 
 ### Files
 
-- `Claude.md` or `CLAUDE.md` - Project context and rules
+Primary (current Claude Code layout):
+
+- `CLAUDE.md` at the repo root, or nested in subdirectories (tagged `nested`)
+- `.claude/CLAUDE.md`
+- `CLAUDE.local.md` (personal instructions, tagged `local`)
+- `.claude/rules/**/*.md` - topic rules. Rules with a `paths:` frontmatter field
+  (YAML list or comma-separated string) are path-scoped: SpecMem tags them
+  `path-scoped` and `paths:<globs>`, and prefixes the text with
+  `Applies to: <globs>`. Rules without `paths` are tagged `always-apply`.
+  The frontmatter itself is never copied into the text.
+
+Legacy (secondary, kept for compatibility):
+
+- `claude_project.xml`, `.claude/**/*.xml`, `project.claude`
+
+`.claude/skills/*/SKILL.md` is not indexed by this adapter. The guidelines
+scanner owns Agent Skills, so skills are not duplicated. Junk directories
+(`node_modules`, `.venv`, `build`, and similar) are skipped, and symlinked
+rules directories are followed.
+
+### Claude Code and AGENTS.md
+
+Claude Code 2.1.277 and later reads `AGENTS.md` as project instructions when no
+`CLAUDE.md`, `.claude/CLAUDE.md`, or `CLAUDE.local.md` exists in the working
+directory or above it. The behavior is configurable in `/config` under
+"Project instructions" (`claude-md-or-agents-md` is the default,
+`claude-md-and-agents-md` loads both). SpecMem does not model that precedence:
+it indexes `CLAUDE.md` files through this adapter and `AGENTS.md` through the
+AGENTS.md adapter, independently, so both are always searchable.
 
 ### Example
 
@@ -249,7 +295,7 @@ E-commerce platform built with Python and FastAPI.
 claude = true
 
 [adapters.claude]
-files = ["Claude.md", "CLAUDE.md"]
+files = ["CLAUDE.md"]
 ```
 
 ---

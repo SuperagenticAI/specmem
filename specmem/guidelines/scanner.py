@@ -22,6 +22,8 @@ class GuidelinesScanner:
     - .claude/skills/*/SKILL.md (Claude skills)
     - .codex/skills/*/SKILL.md (legacy Codex skills alias)
     - .gemini/skills/*/SKILL.md (Gemini CLI native skills alias)
+    - .cursor/skills/*/SKILL.md (Cursor skills alias)
+    - .github/skills/*/SKILL.md (GitHub Copilot skills alias)
     - .github/copilot-instructions.md and .github/instructions/*.instructions.md
     - GEMINI.md, OPENCODE.md, QWEN.md
     - .kiro/steering/*.md (Kiro steering files)
@@ -41,6 +43,8 @@ class GuidelinesScanner:
         "claude_skill": ["**/.claude/skills/*/SKILL.md"],
         "codex_skill": ["**/.codex/skills/*/SKILL.md"],  # legacy alias
         "gemini_skill": ["**/.gemini/skills/*/SKILL.md"],  # Gemini CLI alias
+        "cursor_skill": ["**/.cursor/skills/*/SKILL.md"],  # Cursor alias
+        "copilot_skill": ["**/.github/skills/*/SKILL.md"],  # Copilot alias
         "copilot": [
             "**/.github/copilot-instructions.md",
             "**/.github/instructions/*.instructions.md",

@@ -57,6 +57,16 @@ class GuidelinesParser:
             return self.parse_skill(
                 file_path, SourceType.GEMINI_SKILL, ["gemini", "skill", "agentskills"]
             )
+        elif source_type == "cursor_skill":
+            # Cursor documents project skills at .cursor/skills and .agents/skills
+            return self.parse_skill(
+                file_path, SourceType.CURSOR_SKILL, ["cursor", "skill", "agentskills"]
+            )
+        elif source_type == "copilot_skill":
+            # GitHub Copilot project skills: .github/skills, .claude/skills, .agents/skills
+            return self.parse_skill(
+                file_path, SourceType.COPILOT_SKILL, ["copilot", "skill", "agentskills"]
+            )
         elif source_type == "copilot":
             return self.parse_markdown_file(
                 file_path, SourceType.COPILOT, ["copilot", "instructions"]

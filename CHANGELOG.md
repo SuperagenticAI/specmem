@@ -8,12 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Agent Skills aliases for Cursor (`.cursor/skills/*/SKILL.md`) and GitHub Copilot (`.github/skills/*/SKILL.md`), both documented as project skill roots by their vendors. Towards #11.
 - Cue-anchored delivery experiment (Towards #16): stronger `session_start` and
   path-cue Kiro hooks via `specmem guidelines context`, plus MCP `specmem_cues`
   for harness-friendly pinned / path-matched injection without inventing a
   query. Design note: `docs/advanced/cue-anchored-delivery.md`.
 
 ### Changed
+- Claude SpecAdapter modernized and marked stable: `CLAUDE.md` (root and nested), `.claude/CLAUDE.md`, `CLAUDE.local.md`, and `.claude/rules/**/*.md` with `paths:` frontmatter mapped into tags and text. XML and `project.claude` parsing kept as legacy. `.claude/skills` stays with the guidelines scanner. Towards #11.
 - Kiro hook generator no longer uses a vague NL `specmem query` on
   `session_start`; path and session hooks prefer deterministic CLI surfaces.
 - MCP `specmem_context` / `specmem_tldr` descriptions note hooks as the primary
@@ -27,7 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - N/A
 
 ### Fixed
-- N/A
+- OpenSpec adapter parser robustness (mirrors OpenSpec 1.16.x / 2.x fixes): inline triple backticks no longer open a fenced block, `###Requirement:` headers without a space, closing `#` marks on headings, YAML frontmatter parsed into tags instead of leaking into text, and symlinked spec files or directories load with cycle protection. Towards #11.
 
 ### Security
 - N/A
