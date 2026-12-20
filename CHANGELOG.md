@@ -1,5 +1,14 @@
 # SpecMem changelog
 
+## 1.0.0b1 · beta
+
+- **Pure-Python Git blob SHA-1 & symbol-body freshness (`specmem.freshness`):** Eliminated per-file `git hash-object` subprocess calls during `snapshot()`, and added Python AST + multi-language comment-stripped symbol hashing so comment-only edits do not falsely invalidate anchored memories while real logic changes still withhold stale advice.
+- **Task-local TTL scope & contradiction detection:** Added `scope="task"` with automatic expiration (`ttl_seconds`) so one-off task instructions never leak into team policy, plus `find_conflicts()` and `supersede_conflicts=True` to retire contradictory rules cleanly.
+- **Anchored MCP proposals:** Extended `specmem-mcp` `propose` with `files`, `symbols`, `scope`, `ttl_seconds`, and automatic tracked-file/symbol anchor extraction when omitted.
+- **Native `git grep` fast path & incremental SQLite symbol graph:** Accelerated `search_code` via `git grep`, lifted the 500-file graph cap to 5,000 files, added Go & Rust import parsing, and cached per-file graph edges in SQLite keyed by `(path, blob_oid)`.
+- **Opt-in raw session event log (`specmem.events`):** Added append-only SQLite FTS5 trajectory logging (`log_event`, `search_events`) with agent isolation, TTL, and `forget_session` support (never auto-injected).
+- **One-command harness hooks (`specmem.hooks`) & offline Dreaming (`specmem.dream`):** Added `install-hooks` for Claude Code, Codex, Cursor, and Antigravity, non-mutating `dream` consolidation with optional Markdown export, and full CLI exposure (`guidance`, `graph`, `dream`, `install-hooks`, `log-event`, `search-events`, `recall --expand-graph`).
+
 ## 1.0.0a3 · local development preview
 
 Added selective Markdown guidance passage search (`AGENTS.md`, `CLAUDE.md`, `docs/*.md`), `SKILL.md` frontmatter description discovery (bounded, read-only, never auto-executed or auto-promoted), and a zero-dependency symbol & local import graph (`build_symbol_graph`, `related_files`, `recall(..., expand_graph=True)`) for dependency-aware coding memory retrieval.

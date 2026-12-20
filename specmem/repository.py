@@ -4,11 +4,27 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import subprocess
+import time
 from pathlib import Path
 from typing import Iterable
 
-from .core import EvidenceRef, RepoSnapshot, RevisionConflictError, SpecMemStore
+from .core import EvidenceRef, RecallHit, RecallResult, RepoSnapshot, RevisionConflictError, SpecMemStore
+from .freshness import (
+    extract_candidate_anchors,
+    git_blob_sha1,
+    symbol_body_hashes,
+    symbols_still_fresh,
+)
+
+DEFAULT_TASK_TTL_SECONDS = 4 * 3600
+_CONFLICT_STOPWORDS = frozenset(
+    {
+        "the", "and", "for", "that", "this", "with", "from", "into", "when", "only",
+        "must", "should", "always", "never", "use", "using", "not", "now", "are", "was",
+    }
+)
 
 
 def git(path: Path, *args: str) -> str:
@@ -48,9 +64,10 @@ class RepositoryMemory:
         if state.is_relative_to(self.root):
             raise ValueError("Put SPECMEM_HOME outside the repository")
         state.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.state_dir = state
         self.store = SpecMemStore(state / (self.repo_id + ".sqlite3"), repo_id=self.repo_id)
         self.vectors = vectors
-        self.scopes = (("agent", self.agent),)
+        self.scopes = (("agent", self.agent), ("task", self.agent))
 
     def __enter__(self):
         return self
@@ -59,19 +76,10 @@ class RepositoryMemory:
         self.store.close()
 
     def snapshot(self, paths: Iterable[str] = ()) -> RepoSnapshot:
+        """Compute repository snapshot using fast pure-Python Git blob SHA-1 (zero per-file subprocesses)."""
         blobs = {}
         for name in dict.fromkeys(paths):
-            rel = Path(name)
-            if not name or rel.is_absolute() or ".." in rel.parts or ".git" in rel.parts:
-                raise ValueError("Use repository-relative working files")
-            file = self.root / rel
-            if file.resolve() != file or not file.resolve().is_relative_to(self.root):
-                raise ValueError("Symlink anchors are unsupported")
-            blobs[name] = (
-                git(self.root, "hash-object", "--no-filters", "--", str(file)) or None
-                if file.is_file()
-                else None
-            )
+            blobs[name] = git_blob_sha1(self.root, name)
         return RepoSnapshot(
             repo_id=self.repo_id,
             commit_sha=git(self.root, "rev-parse", "--verify", "HEAD"),
@@ -127,6 +135,58 @@ class RepositoryMemory:
             metadata={"tests_run": tests_run},
         )
 
+    def find_conflicts(
+        self,
+        text: str,
+        *,
+        files: Iterable[str] = (),
+        symbols: Iterable[str] = (),
+        kind: str = "decision",
+    ) -> list[dict]:
+        """Detect active accepted memories that likely contradict or overlap with ``text``."""
+        new_tokens = {
+            t
+            for t in re.findall(r"[a-z0-9_]{3,}", text.casefold())
+            if t not in _CONFLICT_STOPWORDS
+        }
+        wanted_files = set(files)
+        wanted_syms = {s.casefold() for s in symbols if s}
+        conflicts: list[dict] = []
+        now = time.time()
+        for entry in self.store.list_records(allowed_scopes=self.scopes, limit=200):
+            row = entry.get("record", entry)
+            if row.get("status") != "accepted":
+                continue
+            meta = row.get("metadata") or {}
+            exp = meta.get("expires_at")
+            if isinstance(exp, (int, float)) and exp <= now:
+                continue
+            row_text = str(row.get("text") or "")
+            if row_text.strip().casefold() == text.strip().casefold():
+                continue
+            row_files = {p for e in (row.get("evidence") or []) for p in (e.get("file_paths") or ())}
+            row_syms = {
+                s.casefold()
+                for e in (row.get("evidence") or [])
+                for s in (e.get("symbols") or ())
+            }
+            row_tokens = {
+                t
+                for t in re.findall(r"[a-z0-9_]{3,}", row_text.casefold())
+                if t not in _CONFLICT_STOPWORDS
+            }
+            union = new_tokens | row_tokens
+            jaccard = (len(new_tokens & row_tokens) / len(union)) if union else 0.0
+            shared_anchors = bool(
+                (wanted_files and (wanted_files & row_files))
+                or (wanted_syms and (wanted_syms & row_syms))
+            )
+            if shared_anchors and jaccard >= 0.2:
+                conflicts.append(row)
+            elif jaccard >= 0.45 and row.get("kind") == kind:
+                conflicts.append(row)
+        return conflicts
+
     def remember(
         self,
         text: str,
@@ -139,6 +199,11 @@ class RepositoryMemory:
         session="",
         propose=False,
         pinned=False,
+        scope="agent",
+        ttl_seconds: int | None = None,
+        supersedes: str | None = None,
+        supersede_conflicts: bool = False,
+        auto_anchor: bool = False,
     ):
         if kind not in {
             "decision",
@@ -148,21 +213,75 @@ class RepositoryMemory:
             "checkpoint",
         }:
             raise ValueError("Use an ordinary coding memory kind. Checks require host evidence.")
-        snapshot = self.snapshot(files) if files else RepoSnapshot(repo_id=self.repo_id)
+        if scope not in {"agent", "task"}:
+            raise ValueError("Scope must be 'agent' (project) or 'task' (ephemeral task-local)")
+
+        eff_files = list(dict.fromkeys(str(f) for f in files if str(f).strip()))
+        eff_symbols = list(dict.fromkeys(str(s) for s in symbols if str(s).strip()))
+        if auto_anchor and not eff_files:
+            inferred_files, inferred_syms = extract_candidate_anchors(self.root, text)
+            eff_files = inferred_files
+            if not eff_symbols:
+                eff_symbols = inferred_syms
+
+        snapshot = self.snapshot(eff_files) if eff_files else RepoSnapshot(repo_id=self.repo_id)
         if any(not value for value in snapshot.file_blobs.values()):
             raise ValueError("A file anchor could not be read")
+
+        sym_hashes: dict[str, dict[str, str | None]] = {}
+        if eff_files and eff_symbols:
+            for fpath in eff_files:
+                hmap = symbol_body_hashes(self.root, fpath, eff_symbols)
+                if any(hmap.values()):
+                    sym_hashes[fpath] = hmap
+
+        metadata: dict = {}
+        if sym_hashes:
+            metadata["symbol_hashes"] = sym_hashes
+        if scope == "task":
+            ttl = DEFAULT_TASK_TTL_SECONDS if ttl_seconds is None else max(1, int(ttl_seconds))
+            metadata["task_scoped"] = True
+            metadata["expires_at"] = time.time() + ttl
+
         evidence = EvidenceRef(
             file_paths=tuple(snapshot.file_blobs),
-            symbols=tuple(symbols),
+            symbols=tuple(eff_symbols),
             file_blobs=dict(snapshot.file_blobs),
             commit_sha=snapshot.commit_sha,
             branch=snapshot.branch,
             job_id=session,
             source_provider=provider,
         )
+
+        # Explicit supersedes or opt-in contradiction retirement for accepted project memories.
+        if not propose and scope == "agent":
+            target_ids: list[str] = []
+            if supersedes:
+                target_ids.append(supersedes)
+            elif supersede_conflicts:
+                for c in self.find_conflicts(
+                    text, files=eff_files, symbols=eff_symbols, kind=kind
+                ):
+                    target_ids.append(str(c["id"]))
+            if target_ids:
+                primary_id = target_ids[0]
+                prior = self.store.inspect(primary_id, allowed_scopes=self.scopes)
+                if prior and prior["record"]["status"] == "accepted":
+                    res = self.store.correct(
+                        primary_id,
+                        allowed_scopes=self.scopes,
+                        expected_revision=int(prior["record"]["revision"]),
+                        new_text=text,
+                        evidence=(evidence,),
+                    )
+                    from .vectors import purge
+
+                    purge(self)
+                    return res
+
         return self.store.remember(
             text,
-            scope="agent",
+            scope=scope,
             owner_id=self.agent,
             kind=kind,
             status="proposed" if propose else "accepted",
@@ -170,6 +289,7 @@ class RepositoryMemory:
             evidence=(evidence,),
             source_key=source,
             pinned=pinned,
+            metadata=metadata,
         )
 
     def search_code(self, query, **kwargs):
@@ -185,7 +305,63 @@ class RepositoryMemory:
     def related_files(self, *, paths=(), symbols=(), depth=1, limit=10):
         from .graph import related_files
 
-        return related_files(self.root, paths=paths, symbols=symbols, depth=depth, limit=limit)
+        return related_files(
+            self.root,
+            paths=paths,
+            symbols=symbols,
+            depth=depth,
+            limit=limit,
+            cache_db=self.state_dir / f"{self.repo_id}.graph.sqlite3",
+        )
+
+    def log_event(
+        self,
+        text: str,
+        *,
+        session_id: str = "",
+        session: str = "",
+        kind: str = "trajectory",
+        ttl_seconds: int | None = 14 * 86400,
+    ) -> dict:
+        from .events import SessionEventLog
+
+        eff_session = session_id or session
+        log = SessionEventLog(
+            self.state_dir / f"{self.repo_id}.events.sqlite3",
+            repo_id=self.repo_id,
+            agent=self.agent,
+        )
+        try:
+            ev_id = log.append(text, session_id=eff_session, kind=kind, ttl_seconds=ttl_seconds)
+            return {"id": ev_id, "kind": kind, "session_id": eff_session}
+        finally:
+            log.close()
+
+    def search_events(self, query: str, *, limit: int = 5) -> dict:
+        from .events import SessionEventLog
+
+        log = SessionEventLog(
+            self.state_dir / f"{self.repo_id}.events.sqlite3",
+            repo_id=self.repo_id,
+            agent=self.agent,
+        )
+        try:
+            return log.search(query, limit=limit)
+        finally:
+            log.close()
+
+    def forget_events(self, session_id: str) -> int:
+        from .events import SessionEventLog
+
+        log = SessionEventLog(
+            self.state_dir / f"{self.repo_id}.events.sqlite3",
+            repo_id=self.repo_id,
+            agent=self.agent,
+        )
+        try:
+            return log.forget_session(session_id)
+        finally:
+            log.close()
 
     def index_vectors(self, *, force=False):
         from .vectors import index
@@ -212,7 +388,7 @@ class RepositoryMemory:
             from .vectors import candidates
 
             ids, generation = candidates(self, query)
-        return self.store.recall(
+        raw_result = self.store.recall(
             query,
             allowed_scopes=self.scopes,
             symbols=symbols,
@@ -222,6 +398,41 @@ class RepositoryMemory:
             snapshot_resolver=self.snapshot,
             semantic_ids=ids,
             semantic_generation=generation,
+        )
+        # Filter expired task-scoped records & rescue comment-only edits where anchored symbol
+        # bodies are AST/hash-identical.
+        now = time.time()
+        live_items: list[RecallHit] = []
+        for hit in raw_result.items:
+            exp = (hit.record.metadata or {}).get("expires_at")
+            if isinstance(exp, (int, float)) and exp <= now:
+                continue
+            live_items.append(hit)
+
+        still_stale: list[RecallHit] = []
+        for hit in raw_result.stale:
+            exp = (hit.record.metadata or {}).get("expires_at")
+            if isinstance(exp, (int, float)) and exp <= now:
+                continue
+            sym_hashes = (hit.record.metadata or {}).get("symbol_hashes")
+            if isinstance(sym_hashes, dict) and symbols_still_fresh(self.root, sym_hashes):
+                live_items.append(
+                    RecallHit(
+                        record=hit.record,
+                        score=hit.score,
+                        applicability="current",
+                        applicability_reason="symbol_body_unchanged",
+                        match_reasons=hit.match_reasons,
+                    )
+                )
+            else:
+                still_stale.append(hit)
+
+        return RecallResult(
+            items=tuple(live_items[:limit]),
+            stale=tuple(still_stale),
+            generation=raw_result.generation,
+            estimated_tokens=raw_result.estimated_tokens,
         )
 
     def context(self, query: str, **kwargs):

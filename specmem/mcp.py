@@ -7,6 +7,7 @@ import subprocess
 import sys
 
 from . import RepositoryMemory, __version__
+from .freshness import is_task_local_instruction
 
 TOOLS = [
     {
@@ -21,10 +22,24 @@ TOOLS = [
     },
     {
         "name": "propose",
-        "description": "Stage a coding lesson for human approval. Never send credentials.",
+        "description": "Stage a coding lesson for human approval (optional files, symbols, and task scope). Never send credentials.",
         "inputSchema": {
             "type": "object",
-            "properties": {"text": {"type": "string", "maxLength": 4000, "minLength": 1}},
+            "properties": {
+                "text": {"type": "string", "maxLength": 4000, "minLength": 1},
+                "files": {
+                    "type": "array",
+                    "items": {"type": "string", "maxLength": 400},
+                    "maxItems": 8,
+                },
+                "symbols": {
+                    "type": "array",
+                    "items": {"type": "string", "maxLength": 160},
+                    "maxItems": 8,
+                },
+                "scope": {"type": "string", "enum": ["agent", "task"]},
+                "ttl_seconds": {"type": "integer", "minimum": 60, "maximum": 86400},
+            },
             "required": ["text"],
             "additionalProperties": False,
         },
@@ -73,17 +88,29 @@ def handle(memory, request, *, code=False):
         params = request.get("params")
         name = params.get("name") if isinstance(params, dict) else None
         args = params.get("arguments") if isinstance(params, dict) else None
-        field = "query" if name != "propose" else "text"
-        if (
-            (
-                name not in ("recall", "propose")
-                and not (code and name in ("search_code", "search_guidance"))
+        allowed_propose_keys = {"text", "files", "symbols", "scope", "ttl_seconds"}
+        valid_args = (
+            isinstance(args, dict)
+            and (
+                (
+                    name == "propose"
+                    and "text" in args
+                    and set(args).issubset(allowed_propose_keys)
+                    and isinstance(args["text"], str)
+                    and 1 <= len(args["text"]) <= 4000
+                )
+                or (
+                    name != "propose"
+                    and set(args) == {"query"}
+                    and isinstance(args["query"], str)
+                    and len(args["query"]) <= 2000
+                )
             )
-            or not isinstance(args, dict)
-            or set(args) != {field}
-            or not isinstance(args[field], str)
-            or len(args[field]) > (2000 if name != "propose" else 4000)
-        ):
+        )
+        if (
+            name not in ("recall", "propose")
+            and not (code and name in ("search_code", "search_guidance"))
+        ) or not valid_args:
             return dict(response, error={"code": -32602, "message": "Invalid tool or arguments"})
         try:
             if name == "search_code":
@@ -93,8 +120,23 @@ def handle(memory, request, *, code=False):
             elif name == "recall":
                 data = memory.context(args["query"])
             else:
+                req_files = args.get("files") or ()
+                req_symbols = args.get("symbols") or ()
+                req_scope = str(
+                    args.get("scope")
+                    or ("task" if is_task_local_instruction(args["text"]) else "agent")
+                )
+                req_ttl = args.get("ttl_seconds")
                 row = memory.remember(
-                    args["text"], propose=True, provider="mcp", kind="observation"
+                    args["text"],
+                    files=req_files,
+                    symbols=req_symbols,
+                    scope=req_scope,
+                    ttl_seconds=req_ttl,
+                    propose=True,
+                    provider="mcp",
+                    kind="observation",
+                    auto_anchor=True,
                 )
                 data = {"id": row.id, "status": row.status} if row else {"status": "suppressed"}
             result = {"content": [{"type": "text", "text": json.dumps(data)}]}

@@ -49,21 +49,44 @@ def _read(root, path, cap):
         os.close(fd)
 
 
+def _candidate_files_via_git_grep(root, terms):
+    """Use native C `git grep -l -I -i -F` to shortlist matching tracked files at high speed."""
+    cmd = ["git", "-C", str(root), "grep", "-l", "-I", "-i", "-F", "-z"]
+    for t in terms:
+        cmd.extend(["-e", t])
+    try:
+        proc = subprocess.run(cmd, capture_output=True, timeout=10, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if proc.returncode == 1:
+        return []
+    if proc.returncode != 0:
+        return None
+    return [raw for raw in dict.fromkeys(proc.stdout.split(b"\0")) if raw]
+
+
 def search_code(root, query, *, limit=5, max_bytes=64 * 1024 * 1024):
-    """Search tracked working files. Return at most one matching line per file."""
+    """Search tracked working files. Uses native git grep shortlist with safe Python ranking."""
     terms = list(dict.fromkeys(re.findall(r"[\w$]+", query[:2000].casefold())))[:12]
     if not terms or any(len(t) > 160 for t in terms):
         raise ValueError("Supply a short identifier, filename or code terms")
-    result = subprocess.run(
-        ["git", "-C", str(root), "ls-files", "--cached", "-z"],
-        capture_output=True,
-        timeout=10,
-        check=True,
-    )
+
+    shortlist = _candidate_files_via_git_grep(root, terms)
+    if shortlist is None:
+        result = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "--cached", "-z"],
+            capture_output=True,
+            timeout=10,
+            check=True,
+        )
+        raw_paths = list(dict.fromkeys(result.stdout.split(b"\0")))
+    else:
+        raw_paths = shortlist
+
     remaining = max(0, min(int(max_bytes), 64 * 1024 * 1024))
     scanned = skipped = 0
     matches = []
-    for raw in dict.fromkeys(result.stdout.split(b"\0")):
+    for raw in raw_paths:
         if not raw:
             continue
         try:

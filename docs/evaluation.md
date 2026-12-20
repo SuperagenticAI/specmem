@@ -12,7 +12,7 @@
 | [Serena](https://github.com/oraios/serena) | Language-server symbol and reference tools. | Compare definition hints against real language-server lookups on aliases and overloads. |
 | [OpenBot](https://openbot.run/) | Persistent workspaces across provider changes. | Keep provider identity in evidence. A provider switch does not change an agent's memory scope. |
 
-These are design comparisons from public materials. No competitor was run. MeMoon reports 97.4 on LongMemEval, 96.66 on LoCoMo and 74.96 on BEAM 10M. Those results are vendor-reported and do not measure a patch passing repository tests. No score here claims superiority. The default path runs without a model. Test optional embeddings separately. Graph traversal and automatic extraction remain outside this alpha. Evaluate paraphrase misses and contradictory evidence explicitly.
+These are design comparisons from public materials. No competitor was run. MeMoon reports 97.4 on LongMemEval, 96.66 on LoCoMo and 74.96 on BEAM 10M. Those results are vendor-reported chat-memory benchmarks and do not measure whether a coding patch passes repository tests. SpecMem explicitly avoids marketing chat-memory leaderboards as proof for coding agents. Run `python benchmarks/memtrace_eval.py` to measure coding harm rates (stale API/security injection, comment-only false-stale rate, task-local-to-policy leaks, contradiction coexistence, forget replay, cross-repo leaks), anchored recall latency, MCP schema token footprint, and warm incremental SQLite graph latency.
 
 ## Local smoke replay
 
