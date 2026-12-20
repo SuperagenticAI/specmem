@@ -1,46 +1,48 @@
-"""SpecMem - Unified Agent Memory Engine for Spec-Driven Development.
+"""SpecMem • Git-aware memory for coding agents."""
 
-SpecMem creates a unified, normalized, agent-agnostic context layer for your
-project's specs. Coding agents can be swapped at any time without losing
-context or rewriting spec files.
-"""
+from importlib.metadata import PackageNotFoundError, version
 
-from importlib.metadata import PackageNotFoundError
-from importlib.metadata import version as _package_version
-
+from .core import (
+    EvidenceRef,
+    RelationLink,
+    RepoSnapshot,
+    RevisionConflictError,
+    ScopePermissionError,
+    SpecMemStore,
+    evaluate_applicability,
+)
+from .dream import run_dream
+from .events import SessionEventLog
+from .freshness import extract_candidate_anchors, git_blob_sha1, symbol_body_hashes
+from .graph import build_symbol_graph, related_files
+from .guidance import search_guidance
+from .hooks import SUPPORTED_HARNESSES, install_hooks, render_hooks
+from .repository import RepositoryMemory
 
 try:
-    # Always report the installed distribution's version so it never drifts
-    # from pyproject.toml.
-    __version__ = _package_version("specmem")
-except PackageNotFoundError:  # running from a source tree without an install
-    __version__ = "0.0.0"
-
-# Export SpecMemClient for agent integration
-from specmem.client import (
-    ConfigurationError,
-    ContextBundle,
-    MemoryStoreError,
-    Proposal,
-    ProposalError,
-    ProposalStatus,
-    SpecMemClient,
-    SpecMemError,
-    SpecSummary,
-    TestMapping,
-)
-
+    __version__ = version("specmem")
+except PackageNotFoundError:
+    __version__ = "1.0.0b1"
 
 __all__ = [
-    "ConfigurationError",
-    "ContextBundle",
-    "MemoryStoreError",
-    "Proposal",
-    "ProposalError",
-    "ProposalStatus",
-    "SpecMemClient",
-    "SpecMemError",
-    "SpecSummary",
-    "TestMapping",
+    "RepositoryMemory",
+    "SessionEventLog",
+    "SpecMemStore",
+    "EvidenceRef",
+    "RelationLink",
+    "RepoSnapshot",
+    "RevisionConflictError",
+    "ScopePermissionError",
+    "SUPPORTED_HARNESSES",
+    "build_symbol_graph",
+    "evaluate_applicability",
+    "extract_candidate_anchors",
+    "git_blob_sha1",
+    "install_hooks",
+    "related_files",
+    "render_hooks",
+    "run_dream",
+    "search_guidance",
+    "symbol_body_hashes",
     "__version__",
 ]
