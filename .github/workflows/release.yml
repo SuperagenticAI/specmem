@@ -85,12 +85,14 @@ jobs:
           body: |
             ## SpecMem v${{ steps.version.outputs.version }}
 
-            See [CHANGELOG.md](https://github.com/Shashikant86/specmem/blob/main/CHANGELOG.md) for details.
+            See [CHANGELOG.md](https://github.com/SuperagenticAI/specmem/blob/main/CHANGELOG.md) for details.
 
             ### Installation
 
             ```bash
-            pip install specmem==${{ steps.version.outputs.version }}
+            uv tool install specmem==${{ steps.version.outputs.version }}
+            # or add to a project:
+            uv add specmem==${{ steps.version.outputs.version }}
             ```
           files: |
             dist/*

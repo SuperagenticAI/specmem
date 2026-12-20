@@ -20,7 +20,7 @@ The MCP server offers only recall and proposal by default. Enabling `--code` per
 The base wheel has zero runtime package dependencies. From this checkout, install only the extras you plan to use. For a small index, `flat` is a JSON file with exact cosine search and needs no database driver.
 
 ```sh
-python -m pip install '.[embeddings,lancedb]'
+uv pip install '.[embeddings,lancedb]'
 specmem --agent billing --model /models/local-v1 --backend lancedb index
 specmem --agent billing --model /models/local-v1 --backend lancedb recall 'reimburse a payment'
 ```

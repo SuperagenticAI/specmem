@@ -8,6 +8,16 @@ A billing agent remembers that `parseInvoice` accepts cents. Someone changes the
 
 Python 3.11+ · Git · SQLite · Zero third-party runtime dependencies · Apache 2.0 · macOS and Linux
 
+## Install with uv
+
+```sh
+uv tool install --pre specmem
+# or run without installing:
+uvx --from 'specmem==1.0.0b1' specmem install-hooks --apply
+# or add to a Python project:
+uv add --prerelease=allow specmem
+```
+
 ## Try it in a Git checkout
 
 ```sh
