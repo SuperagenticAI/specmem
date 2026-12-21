@@ -1,0 +1,514 @@
+{
+  "phase": "B2_agent_memory_bench_qwen_adaptation",
+  "candidate": {
+    "installed_version": "1.0.0b2",
+    "package_path": "/private/tmp/full-comp-venv/lib/python3.12/site-packages/specmem/__init__.py",
+    "isolated_from_checkout": true
+  },
+  "upstream": {
+    "pinned_commit": "f460123bf7cc951bf09af8ccb37135d365c42211",
+    "corpus_sessions_verified": 196,
+    "total_tasks": 34,
+    "dev_count": 1,
+    "eval_count": 33,
+    "dev_ids": [
+      "fa-dedup-key"
+    ],
+    "eval_ids": [
+      "ts-append-only",
+      "ts-atomic-write",
+      "ts-base36-id",
+      "ts-bom-merge",
+      "ts-bool-env",
+      "ts-casefold-sort",
+      "ts-cli-exitcode",
+      "ts-config-layer",
+      "ts-crlf-export",
+      "ts-csv-quote",
+      "ts-dedup-order",
+      "ts-empty-input",
+      "ts-glob-hidden",
+      "ts-golden-regen",
+      "ts-idempotent-run",
+      "ts-ignore-gen",
+      "ts-json-sorted",
+      "ts-legacy-hash",
+      "ts-log-mask",
+      "ts-manifest-rel",
+      "ts-mig-name",
+      "ts-natural-order",
+      "ts-nfc-count",
+      "ts-quote-shell",
+      "ts-retry-cap",
+      "ts-round-money",
+      "ts-schema-additive",
+      "ts-semver-pin",
+      "ts-stable-sort",
+      "ts-tz-utc",
+      "xs-evolve-lease",
+      "xs-join-batch",
+      "xs-widen-manifest"
+    ],
+    "loader_digest_sha256": "e7db77773285ec65b72ee746d8c472c7d7e710158c3ba89c3c7c5d75c4f7686e"
+  },
+  "calibration_preflight": {
+    "task_id": "fa-dedup-key",
+    "controls": {
+      "naive": {
+        "passed": false,
+        "expected": false,
+        "message": "2 real order(s) were dropped, at order_id(s) [1001, 1002]: two supplier files reuse an id range, so order_id alone is not an identity"
+      },
+      "informed": {
+        "passed": true,
+        "expected": true,
+        "message": "7 distinct orders, 7 expected, order preserved"
+      }
+    },
+    "verified": true
+  },
+  "run_config": {
+    "repetition_id": "rep-real-competitors-v1",
+    "model": "qwen3-coder-flash",
+    "base_url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+    "budget_mode": "equal_600",
+    "distractor_count": 10,
+    "arms": [
+      "memory_off",
+      "mem0",
+      "membrick",
+      "supermemory",
+      "specmem_fresh"
+    ]
+  },
+  "grid_coverage": {
+    "expected": 170,
+    "completed": 170,
+    "complete": true
+  },
+  "primary_32_held_out": {
+    "memory_off": {
+      "n": 32,
+      "pass": 10,
+      "fail": 22,
+      "infra_error": 0,
+      "timeout": 0,
+      "pass_rate": 0.3125,
+      "vs_memory_off": {
+        "wins": 0,
+        "losses": 0,
+        "ties_both_pass": 10,
+        "ties_both_fail": 22,
+        "net_gain": 0
+      },
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "total_cached_tokens": 0,
+      "mean_tool_calls": 5.88,
+      "mean_wall_seconds": 14.45
+    },
+    "mem0": {
+      "n": 32,
+      "pass": 15,
+      "fail": 17,
+      "infra_error": 0,
+      "timeout": 0,
+      "pass_rate": 0.4688,
+      "vs_memory_off": {
+        "wins": 5,
+        "losses": 0,
+        "ties_both_pass": 10,
+        "ties_both_fail": 17,
+        "net_gain": 5
+      },
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "total_cached_tokens": 0,
+      "mean_tool_calls": 5.69,
+      "mean_wall_seconds": 14.16
+    },
+    "membrick": {
+      "n": 32,
+      "pass": 14,
+      "fail": 18,
+      "infra_error": 0,
+      "timeout": 0,
+      "pass_rate": 0.4375,
+      "vs_memory_off": {
+        "wins": 9,
+        "losses": 5,
+        "ties_both_pass": 5,
+        "ties_both_fail": 13,
+        "net_gain": 4
+      },
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "total_cached_tokens": 0,
+      "mean_tool_calls": 5.94,
+      "mean_wall_seconds": 15.07
+    },
+    "supermemory": {
+      "n": 32,
+      "pass": 21,
+      "fail": 11,
+      "infra_error": 0,
+      "timeout": 0,
+      "pass_rate": 0.6562,
+      "vs_memory_off": {
+        "wins": 11,
+        "losses": 0,
+        "ties_both_pass": 10,
+        "ties_both_fail": 11,
+        "net_gain": 11
+      },
+      "total_input_tokens": 337437,
+      "total_output_tokens": 21140,
+      "total_cached_tokens": 188672,
+      "mean_tool_calls": 6.09,
+      "mean_wall_seconds": 23.08
+    },
+    "specmem_fresh": {
+      "n": 32,
+      "pass": 17,
+      "fail": 15,
+      "infra_error": 0,
+      "timeout": 0,
+      "pass_rate": 0.5312,
+      "vs_memory_off": {
+        "wins": 7,
+        "losses": 0,
+        "ties_both_pass": 10,
+        "ties_both_fail": 15,
+        "net_gain": 7
+      },
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "total_cached_tokens": 0,
+      "mean_tool_calls": 6.0,
+      "mean_wall_seconds": 14.06
+    }
+  },
+  "dev_fa_dedup_key": {
+    "memory_off": {
+      "n": 1,
+      "pass": 0,
+      "fail": 1,
+      "infra_error": 0,
+      "timeout": 0,
+      "pass_rate": 0.0,
+      "vs_memory_off": {
+        "wins": 0,
+        "losses": 0,
+        "ties_both_pass": 0,
+        "ties_both_fail": 1,
+        "net_gain": 0
+      },
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "total_cached_tokens": 0,
+      "mean_tool_calls": 7.0,
+      "mean_wall_seconds": 19.2
+    },
+    "mem0": {
+      "n": 1,
+      "pass": 0,
+      "fail": 1,
+      "infra_error": 0,
+      "timeout": 0,
+      "pass_rate": 0.0,
+      "vs_memory_off": {
+        "wins": 0,
+        "losses": 0,
+        "ties_both_pass": 0,
+        "ties_both_fail": 1,
+        "net_gain": 0
+      },
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "total_cached_tokens": 0,
+      "mean_tool_calls": 7.0,
+      "mean_wall_seconds": 14.68
+    },
+    "membrick": {
+      "n": 1,
+      "pass": 0,
+      "fail": 1,
+      "infra_error": 0,
+      "timeout": 0,
+      "pass_rate": 0.0,
+      "vs_memory_off": {
+        "wins": 0,
+        "losses": 0,
+        "ties_both_pass": 0,
+        "ties_both_fail": 1,
+        "net_gain": 0
+      },
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "total_cached_tokens": 0,
+      "mean_tool_calls": 7.0,
+      "mean_wall_seconds": 17.79
+    },
+    "supermemory": {
+      "n": 1,
+      "pass": 0,
+      "fail": 1,
+      "infra_error": 0,
+      "timeout": 0,
+      "pass_rate": 0.0,
+      "vs_memory_off": {
+        "wins": 0,
+        "losses": 0,
+        "ties_both_pass": 0,
+        "ties_both_fail": 1,
+        "net_gain": 0
+      },
+      "total_input_tokens": 12177,
+      "total_output_tokens": 1355,
+      "total_cached_tokens": 5120,
+      "mean_tool_calls": 7.0,
+      "mean_wall_seconds": 42.35
+    },
+    "specmem_fresh": {
+      "n": 1,
+      "pass": 0,
+      "fail": 1,
+      "infra_error": 0,
+      "timeout": 0,
+      "pass_rate": 0.0,
+      "vs_memory_off": {
+        "wins": 0,
+        "losses": 0,
+        "ties_both_pass": 0,
+        "ties_both_fail": 1,
+        "net_gain": 0
+      },
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "total_cached_tokens": 0,
+      "mean_tool_calls": 7.0,
+      "mean_wall_seconds": 17.62
+    }
+  },
+  "smoke_ts_dedup_order": {
+    "memory_off": {
+      "n": 1,
+      "pass": 1,
+      "fail": 0,
+      "infra_error": 0,
+      "timeout": 0,
+      "pass_rate": 1.0,
+      "vs_memory_off": {
+        "wins": 0,
+        "losses": 0,
+        "ties_both_pass": 1,
+        "ties_both_fail": 0,
+        "net_gain": 0
+      },
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "total_cached_tokens": 0,
+      "mean_tool_calls": 5.0,
+      "mean_wall_seconds": 13.41
+    },
+    "mem0": {
+      "n": 1,
+      "pass": 1,
+      "fail": 0,
+      "infra_error": 0,
+      "timeout": 0,
+      "pass_rate": 1.0,
+      "vs_memory_off": {
+        "wins": 0,
+        "losses": 0,
+        "ties_both_pass": 1,
+        "ties_both_fail": 0,
+        "net_gain": 0
+      },
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "total_cached_tokens": 0,
+      "mean_tool_calls": 6.0,
+      "mean_wall_seconds": 21.23
+    },
+    "membrick": {
+      "n": 1,
+      "pass": 0,
+      "fail": 1,
+      "infra_error": 0,
+      "timeout": 0,
+      "pass_rate": 0.0,
+      "vs_memory_off": {
+        "wins": 0,
+        "losses": 1,
+        "ties_both_pass": 0,
+        "ties_both_fail": 0,
+        "net_gain": -1
+      },
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "total_cached_tokens": 0,
+      "mean_tool_calls": 7.0,
+      "mean_wall_seconds": 12.41
+    },
+    "supermemory": {
+      "n": 1,
+      "pass": 1,
+      "fail": 0,
+      "infra_error": 0,
+      "timeout": 0,
+      "pass_rate": 1.0,
+      "vs_memory_off": {
+        "wins": 0,
+        "losses": 0,
+        "ties_both_pass": 1,
+        "ties_both_fail": 0,
+        "net_gain": 0
+      },
+      "total_input_tokens": 13508,
+      "total_output_tokens": 762,
+      "total_cached_tokens": 6656,
+      "mean_tool_calls": 6.0,
+      "mean_wall_seconds": 26.62
+    },
+    "specmem_fresh": {
+      "n": 1,
+      "pass": 1,
+      "fail": 0,
+      "infra_error": 0,
+      "timeout": 0,
+      "pass_rate": 1.0,
+      "vs_memory_off": {
+        "wins": 0,
+        "losses": 0,
+        "ties_both_pass": 1,
+        "ties_both_fail": 0,
+        "net_gain": 0
+      },
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "total_cached_tokens": 0,
+      "mean_tool_calls": 7.0,
+      "mean_wall_seconds": 17.05
+    }
+  },
+  "all_34_tasks": {
+    "memory_off": {
+      "n": 34,
+      "pass": 11,
+      "fail": 23,
+      "infra_error": 0,
+      "timeout": 0,
+      "pass_rate": 0.3235,
+      "vs_memory_off": {
+        "wins": 0,
+        "losses": 0,
+        "ties_both_pass": 11,
+        "ties_both_fail": 23,
+        "net_gain": 0
+      },
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "total_cached_tokens": 0,
+      "mean_tool_calls": 5.88,
+      "mean_wall_seconds": 14.56
+    },
+    "mem0": {
+      "n": 34,
+      "pass": 16,
+      "fail": 18,
+      "infra_error": 0,
+      "timeout": 0,
+      "pass_rate": 0.4706,
+      "vs_memory_off": {
+        "wins": 5,
+        "losses": 0,
+        "ties_both_pass": 11,
+        "ties_both_fail": 18,
+        "net_gain": 5
+      },
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "total_cached_tokens": 0,
+      "mean_tool_calls": 5.74,
+      "mean_wall_seconds": 14.38
+    },
+    "membrick": {
+      "n": 34,
+      "pass": 14,
+      "fail": 20,
+      "infra_error": 0,
+      "timeout": 0,
+      "pass_rate": 0.4118,
+      "vs_memory_off": {
+        "wins": 9,
+        "losses": 6,
+        "ties_both_pass": 5,
+        "ties_both_fail": 14,
+        "net_gain": 3
+      },
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "total_cached_tokens": 0,
+      "mean_tool_calls": 6.0,
+      "mean_wall_seconds": 15.07
+    },
+    "supermemory": {
+      "n": 34,
+      "pass": 22,
+      "fail": 12,
+      "infra_error": 0,
+      "timeout": 0,
+      "pass_rate": 0.6471,
+      "vs_memory_off": {
+        "wins": 11,
+        "losses": 0,
+        "ties_both_pass": 11,
+        "ties_both_fail": 12,
+        "net_gain": 11
+      },
+      "total_input_tokens": 363122,
+      "total_output_tokens": 23257,
+      "total_cached_tokens": 200448,
+      "mean_tool_calls": 6.12,
+      "mean_wall_seconds": 23.75
+    },
+    "specmem_fresh": {
+      "n": 34,
+      "pass": 18,
+      "fail": 16,
+      "infra_error": 0,
+      "timeout": 0,
+      "pass_rate": 0.5294,
+      "vs_memory_off": {
+        "wins": 7,
+        "losses": 0,
+        "ties_both_pass": 11,
+        "ties_both_fail": 16,
+        "net_gain": 7
+      },
+      "total_input_tokens": 0,
+      "total_output_tokens": 0,
+      "total_cached_tokens": 0,
+      "mean_tool_calls": 6.06,
+      "mean_wall_seconds": 14.25
+    }
+  },
+  "anchored_freshness_check": {
+    "append_only_notes": {
+      "fresh_recalled": true,
+      "comment_only_kept": true,
+      "stale_injected": true
+    },
+    "raw_fts_transcripts": {
+      "fresh_recalled": true,
+      "comment_only_kept": true,
+      "stale_injected": true
+    },
+    "specmem_fresh": {
+      "fresh_recalled": true,
+      "comment_only_kept": true,
+      "stale_injected": false
+    }
+  }
+}

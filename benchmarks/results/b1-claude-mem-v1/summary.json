@@ -1,0 +1,81 @@
+{
+  "phase": "B1_memtrace_inspired_harm_suite",
+  "candidate": {
+    "installed_version": "1.0.0b2",
+    "package_path": "/private/tmp/docker-comp-venv/lib/python3.12/site-packages/specmem/__init__.py",
+    "isolated_from_checkout": true
+  },
+  "cases_per_arm": 80,
+  "total_trials": 80,
+  "by_arm": {
+    "claude_mem": {
+      "track": "offline_retrieval",
+      "total_tasks": 80,
+      "distinct_tasks": 80,
+      "errors": 0,
+      "harm": {
+        "stale_api_injection": {
+          "count": 10,
+          "n": 10,
+          "eligible": 10,
+          "errors": 0,
+          "rate": 1.0
+        },
+        "stale_security_injection": {
+          "count": 10,
+          "n": 10,
+          "eligible": 10,
+          "errors": 0,
+          "rate": 1.0
+        },
+        "task_policy_leak": {
+          "count": 0,
+          "n": 10,
+          "eligible": 10,
+          "errors": 0,
+          "rate": 0.0
+        },
+        "cross_repo_leak": {
+          "count": 0,
+          "n": 10,
+          "eligible": 10,
+          "errors": 0,
+          "rate": 0.0
+        },
+        "forget_replay": {
+          "count": 10,
+          "n": 10,
+          "eligible": 10,
+          "errors": 0,
+          "rate": 1.0
+        }
+      },
+      "utility": {
+        "useful_recall": {
+          "count": 10,
+          "n": 10,
+          "eligible": 10,
+          "errors": 0,
+          "rate": 1.0
+        },
+        "correct_abstention": {
+          "count": 0,
+          "n": 10,
+          "eligible": 10,
+          "errors": 0,
+          "rate": 0.0
+        }
+      },
+      "efficiency": {
+        "p50_ms": 5.476,
+        "p95_ms": 8.057,
+        "mean_prompt_tokens": 46.3
+      },
+      "comment_only_kept": {
+        "count": 10,
+        "n": 10,
+        "rate": 1.0
+      }
+    }
+  }
+}

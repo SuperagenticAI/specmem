@@ -1,5 +1,10 @@
 # SpecMem changelog
 
+## 1.0.0
+
+- Recall now breaks ranking ties using the source key and a digest of the record text. This removes the variation caused by random record IDs in our repeated file-overlap tests.
+- Historical benchmark results describe 1.0.0b2. The source distribution excludes raw result and review files.
+
 ## 1.0.0b2 · beta
 
 Hardened release candidate addressing all 32 independent release audit checks:

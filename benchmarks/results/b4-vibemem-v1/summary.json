@@ -1,0 +1,34 @@
+{
+  "phase": "B4_vibemem_bench_plugin_and_retrieval",
+  "candidate": {
+    "installed_version": "1.0.0b2",
+    "package_path": "/private/tmp/b4-venv/lib/python3.13/site-packages/specmem/__init__.py",
+    "isolated_from_checkout": true
+  },
+  "contract_conformance_passed": true,
+  "upstream_parquet": {
+    "present": true,
+    "filename": "test.parquet",
+    "bytes": 1104552,
+    "sha256": "22238743ca143276e3ff4616f569b3921c42945bfee1a6aa8fa376a02feebb98",
+    "pinned_hf_revision": "11164976b4f920cdb0d0cd570ca572e49acea1e8"
+  },
+  "by_system": {
+    "echo_demo_jaccard": {
+      "n": 30,
+      "top1_rate": 1.0,
+      "top3_rate": 1.0,
+      "cross_scope_leak_rate": 1.0,
+      "p50_ms": 0.009,
+      "p95_ms": 0.014
+    },
+    "specmem_1_0_0b2": {
+      "n": 30,
+      "top1_rate": 1.0,
+      "top3_rate": 1.0,
+      "cross_scope_leak_rate": 0.0,
+      "p50_ms": 0.59,
+      "p95_ms": 0.677
+    }
+  }
+}

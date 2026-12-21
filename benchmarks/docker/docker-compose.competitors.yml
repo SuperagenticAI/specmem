@@ -1,0 +1,29 @@
+# Reproducible Docker Compose stack for server-backed coding-agent memory competitors.
+#
+# Usage:
+#   export BENCH_LLM_API_KEY="your-openai-compatible-api-key"
+#   export BENCH_LLM_BASE_URL="https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
+#   export BENCH_LLM_MODEL="qwen3-coder-flash"
+#   docker compose -f benchmarks/docker/docker-compose.competitors.yml up -d
+#
+# See benchmarks/REPRODUCE.md for full reproduction instructions covering
+# SpecMem, claude-mem, Mem0, Membrick, deja-vu, Hindsight, and Supermemory.
+
+services:
+  hindsight:
+    image: ghcr.io/vectorize-io/hindsight:latest
+    container_name: specmem-bench-hindsight
+    shm_size: "1g"
+    ports:
+      - "127.0.0.1:8888:8888"
+    environment:
+      HINDSIGHT_API_LLM_PROVIDER: "openai"
+      HINDSIGHT_API_LLM_BASE_URL: "${BENCH_LLM_BASE_URL:-https://dashscope-intl.aliyuncs.com/compatible-mode/v1}"
+      HINDSIGHT_API_LLM_API_KEY: "${BENCH_LLM_API_KEY:?Set BENCH_LLM_API_KEY}"
+      HINDSIGHT_API_LLM_MODEL: "${BENCH_LLM_MODEL:-qwen3-coder-flash}"
+    volumes:
+      - hindsight-bench-data:/home/hindsight/.pg0
+    restart: unless-stopped
+
+volumes:
+  hindsight-bench-data:

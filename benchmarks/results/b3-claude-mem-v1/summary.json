@@ -1,0 +1,27 @@
+{
+  "phase": "B3_swe_context_bench_lite_offline_retrieval",
+  "candidate": {
+    "installed_version": "1.0.0b2",
+    "package_path": "/private/tmp/docker-comp-venv/lib/python3.12/site-packages/specmem/__init__.py",
+    "isolated_from_checkout": true
+  },
+  "pinned_commit": "12ad6ab14e18e9378e1e293c9edbc3f7ce43d27b",
+  "past_experiences_indexed": 300,
+  "target_issues_evaluated": 99,
+  "feed_digest_sha256": "7f1f44a06d1a916068a2978a7070b4d3502cd4a25370e67ed64fd44b638b1d9d",
+  "by_arm": {
+    "claude_mem": {
+      "n": 99,
+      "file_localization_hits": 49,
+      "file_localization_rate": 0.4949,
+      "module_localization_hits": 96,
+      "module_localization_rate": 0.9697,
+      "repo_match_hits": 98,
+      "repo_match_rate": 0.9899,
+      "mean_prompt_tokens": 600.0,
+      "p50_ms": 10.386,
+      "p95_ms": 20.112,
+      "disk_bytes": 6
+    }
+  }
+}

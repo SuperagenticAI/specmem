@@ -1792,12 +1792,35 @@ class SpecMemStore:
             ):
                 return RecallResult(items=(), stale=(), generation=gen, estimated_tokens=0)
 
+            # Stable deterministic tie-break key per candidate record_id, completely
+            # independent of randomly generated UUID record_ids.
+            tie_keys: dict[str, tuple[str, str]] = {}
+
+            def _register_tie_key(rid: str, source_key: str | None, text: str | None) -> None:
+                if rid not in tie_keys:
+                    tie_keys[rid] = (
+                        str(source_key or ""),
+                        hashlib.sha256(str(text or "").encode("utf-8")).hexdigest(),
+                    )
+
+            def _ensure_tie_keys(rids: Iterable[str]) -> None:
+                missing = [r for r in dict.fromkeys(rids) if r not in tie_keys]
+                if not missing:
+                    return
+                ph = ",".join("?" for _ in missing)
+                for row in self._conn.execute(
+                    f"SELECT id, source_key, text FROM records WHERE id IN ({ph})",
+                    missing,
+                ).fetchall():
+                    _register_tie_key(row["id"], row["source_key"], row["text"])
+
             # Signal 1: Exact symbol / identifier / path matches (scoped directly in SQL).
             exact_hits: dict[str, int] = {}
             if exact_query_anchors:
                 placeholders = ",".join("?" for _ in exact_query_anchors)
                 rows = self._conn.execute(
-                    f"SELECT rt.record_id, COUNT(DISTINCT rt.token) AS cnt "
+                    f"SELECT rt.record_id, COUNT(DISTINCT rt.token) AS cnt, "
+                    f"r.source_key AS source_key, r.text AS text "
                     f"FROM record_tokens rt JOIN records r ON r.id = rt.record_id "
                     f"WHERE rt.token IN ({placeholders}) AND rt.kind IN ('symbol', 'path', 'ident') "
                     f"AND {r_status} AND {r_clause} "
@@ -1805,7 +1828,9 @@ class SpecMemStore:
                     [*list(exact_query_anchors), *scope_params],
                 ).fetchall()
                 for row in rows:
-                    exact_hits[row["record_id"]] = int(row["cnt"])
+                    rid = row["record_id"]
+                    exact_hits[rid] = int(row["cnt"])
+                    _register_tie_key(rid, row["source_key"], row["text"])
 
             # Signal 2: Normalized lexical token overlap (scoped directly in SQL).
             single_ident_query = (
@@ -1821,7 +1846,8 @@ class SpecMemStore:
             if lexical_query_terms:
                 placeholders = ",".join("?" for _ in lexical_query_terms)
                 rows = self._conn.execute(
-                    f"SELECT rt.record_id, COUNT(DISTINCT rt.token) AS cnt "
+                    f"SELECT rt.record_id, COUNT(DISTINCT rt.token) AS cnt, "
+                    f"r.source_key AS source_key, r.text AS text "
                     f"FROM record_tokens rt JOIN records r ON r.id = rt.record_id "
                     f"WHERE rt.token IN ({placeholders}) "
                     f"AND {r_status} AND {r_clause} "
@@ -1830,7 +1856,9 @@ class SpecMemStore:
                 ).fetchall()
                 for row in rows:
                     if int(row["cnt"]) >= min_token_matches:
-                        token_hits[row["record_id"]] = int(row["cnt"])
+                        rid = row["record_id"]
+                        token_hits[rid] = int(row["cnt"])
+                        _register_tie_key(rid, row["source_key"], row["text"])
 
             # Signal 3: Ephemeral in-memory FTS5 BM25 ranking (filtered to permitted IDs).
             fts_ranked: list[str] = []
@@ -1843,19 +1871,27 @@ class SpecMemStore:
                         "ORDER BY rank ASC LIMIT 250",
                         (fts_query, *scope_params),
                     ).fetchall()
-                    cand_ids = [r[0] for r in rows]
+                    cand_ranks = [(r[0], float(r[1])) for r in rows]
+                    cand_ids = [r[0] for r in cand_ranks]
                     if cand_ids:
                         ph = ",".join("?" for _ in cand_ids)
-                        allowed_fts = {
-                            r["id"]
-                            for r in self._conn.execute(
-                                f"SELECT id FROM records WHERE id IN ({ph}) AND {status_filter} AND {clause}",
-                                [*cand_ids, *scope_params],
-                            ).fetchall()
-                        }
-                        fts_ranked = [cid for cid in cand_ids if cid in allowed_fts]
+                        allowed_fts: set[str] = set()
+                        for r in self._conn.execute(
+                            f"SELECT id, source_key, text FROM records WHERE id IN ({ph}) AND {status_filter} AND {clause}",
+                            [*cand_ids, *scope_params],
+                        ).fetchall():
+                            allowed_fts.add(r["id"])
+                            _register_tie_key(r["id"], r["source_key"], r["text"])
+                        filtered_fts = [(cid, rank) for cid, rank in cand_ranks if cid in allowed_fts]
+                        filtered_fts.sort(key=lambda pair: (round(pair[1], 12), tie_keys.get(pair[0], ("", ""))))
+                        fts_ranked = [cid for cid, _ in filtered_fts]
                 except sqlite3.OperationalError:
                     fts_ranked = []
+
+            if semantic:
+                _ensure_tie_keys(semantic)
+            if pinned_ids:
+                _ensure_tie_keys(pinned_ids)
 
             # Reciprocal Rank Fusion (k = 60).
             scores: dict[str, float] = {}
@@ -1868,11 +1904,17 @@ class SpecMemStore:
                     reasons.setdefault(rid, []).append(label)
 
             if exact_hits:
-                ordered_exact = sorted(exact_hits, key=lambda rid: exact_hits[rid], reverse=True)
+                ordered_exact = sorted(
+                    exact_hits,
+                    key=lambda rid: (-exact_hits[rid], tie_keys.get(rid, ("", ""))),
+                )
                 add_rank_list(ordered_exact, 2.0, "exact_anchor")
 
             if token_hits:
-                ordered_tokens = sorted(token_hits, key=lambda rid: token_hits[rid], reverse=True)
+                ordered_tokens = sorted(
+                    token_hits,
+                    key=lambda rid: (-token_hits[rid], tie_keys.get(rid, ("", ""))),
+                )
                 add_rank_list(ordered_tokens, 1.0, "lexical_token")
 
             if semantic:
@@ -1884,11 +1926,11 @@ class SpecMemStore:
             # Include pinned items only when query is empty (session opening brief)
             # or as a gentle boost when they already matched.
             if not exact_query_anchors and not lexical_query_terms:
-                for rid in sorted(pinned_ids):
+                for rid in sorted(pinned_ids, key=lambda r: tie_keys.get(r, ("", ""))):
                     scores[rid] = scores.get(rid, 0.0) + 0.015
                     reasons.setdefault(rid, []).append("pinned")
             else:
-                for rid in pinned_ids:
+                for rid in sorted(pinned_ids, key=lambda r: tie_keys.get(r, ("", ""))):
                     if rid in scores:
                         scores[rid] += 0.005
                         reasons[rid].append("pinned")
@@ -1896,7 +1938,11 @@ class SpecMemStore:
             if not scores:
                 return RecallResult(items=(), stale=(), generation=gen, estimated_tokens=0)
 
-            ranked_ids = sorted(scores, key=lambda rid: scores[rid], reverse=True)
+            _ensure_tie_keys(scores.keys())
+            ranked_ids = sorted(
+                scores,
+                key=lambda rid: (-round(scores[rid], 12), tie_keys.get(rid, ("", ""))),
+            )
             hydrated: list[tuple[str, SpecMemoryRecord]] = []
             needed_paths: list[str] = []
             seen_paths: set[str] = set()

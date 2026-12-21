@@ -3802,7 +3802,7 @@ wheels = [
 
 [[package]]
 name = "specmem"
-version = "1.0.0b2"
+version = "1.0.0"
 source = { editable = "." }
 
 [package.optional-dependencies]

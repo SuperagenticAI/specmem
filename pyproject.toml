@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "specmem"
-version = "1.0.0b2"
+version = "1.0.0"
 description = "Git-aware, local memory for coding agents"
 requires-python = ">=3.11"
 license = "Apache-2.0"
@@ -24,7 +24,7 @@ Issues = "https://github.com/SuperagenticAI/specmem/issues"
 
 [tool.uv.build-backend]
 module-root = ""
-source-include = ["tests/**", "benchmarks/**", "docs/**", "CHANGELOG.md"]
+source-include = ["tests/**", "benchmarks/suite/**", "benchmarks/docker/**", "benchmarks/REPRODUCE.md", "docs/**", "CHANGELOG.md"]
 
 [tool.ruff]
 target-version = "py311"

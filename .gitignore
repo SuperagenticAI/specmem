@@ -328,3 +328,8 @@ temp/
 # But ignore any generated files within
 .kiro/cache/
 .kiro/tmp/
+
+# Allow frozen benchmark manifests and result summaries in Git
+!benchmarks/suite/manifest.json
+!benchmarks/results/**/summary.json
+!benchmarks/results/**/run_manifest.json

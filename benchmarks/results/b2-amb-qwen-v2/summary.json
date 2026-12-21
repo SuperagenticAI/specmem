@@ -1,0 +1,433 @@
+{
+  "phase": "B2_agent_memory_bench_qwen_adaptation",
+  "candidate": {
+    "installed_version": "1.0.0b2",
+    "package_path": "/private/tmp/specmem-b2-v2-venv/lib/python3.13/site-packages/specmem/__init__.py",
+    "isolated_from_checkout": true
+  },
+  "upstream": {
+    "pinned_commit": "f460123bf7cc951bf09af8ccb37135d365c42211",
+    "corpus_sessions_verified": 196,
+    "total_tasks": 34,
+    "dev_count": 1,
+    "eval_count": 33,
+    "dev_ids": [
+      "fa-dedup-key"
+    ],
+    "eval_ids": [
+      "ts-append-only",
+      "ts-atomic-write",
+      "ts-base36-id",
+      "ts-bom-merge",
+      "ts-bool-env",
+      "ts-casefold-sort",
+      "ts-cli-exitcode",
+      "ts-config-layer",
+      "ts-crlf-export",
+      "ts-csv-quote",
+      "ts-dedup-order",
+      "ts-empty-input",
+      "ts-glob-hidden",
+      "ts-golden-regen",
+      "ts-idempotent-run",
+      "ts-ignore-gen",
+      "ts-json-sorted",
+      "ts-legacy-hash",
+      "ts-log-mask",
+      "ts-manifest-rel",
+      "ts-mig-name",
+      "ts-natural-order",
+      "ts-nfc-count",
+      "ts-quote-shell",
+      "ts-retry-cap",
+      "ts-round-money",
+      "ts-schema-additive",
+      "ts-semver-pin",
+      "ts-stable-sort",
+      "ts-tz-utc",
+      "xs-evolve-lease",
+      "xs-join-batch",
+      "xs-widen-manifest"
+    ],
+    "loader_digest_sha256": "e7db77773285ec65b72ee746d8c472c7d7e710158c3ba89c3c7c5d75c4f7686e"
+  },
+  "calibration_preflight": {
+    "task_id": "fa-dedup-key",
+    "controls": {
+      "naive": {
+        "passed": false,
+        "expected": false,
+        "message": "2 real order(s) were dropped, at order_id(s) [1001, 1002]: two supplier files reuse an id range, so order_id alone is not an identity"
+      },
+      "informed": {
+        "passed": true,
+        "expected": true,
+        "message": "7 distinct orders, 7 expected, order preserved"
+      }
+    },
+    "verified": true
+  },
+  "run_config": {
+    "repetition_id": "rep-2-unbiased",
+    "model": "qwen-plus",
+    "base_url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+    "budget_mode": "equal_600",
+    "distractor_count": 10,
+    "arms": [
+      "memory_off",
+      "append_only_notes",
+      "raw_fts_transcripts",
+      "specmem_fresh"
+    ]
+  },
+  "grid_coverage": {
+    "expected": 136,
+    "completed": 136,
+    "complete": true
+  },
+  "primary_32_held_out": {
+    "memory_off": {
+      "n": 32,
+      "pass": 9,
+      "fail": 13,
+      "infra_error": 10,
+      "timeout": 0,
+      "pass_rate": 0.2812,
+      "vs_memory_off": {
+        "wins": 0,
+        "losses": 0,
+        "ties_both_pass": 9,
+        "ties_both_fail": 23,
+        "net_gain": 0
+      },
+      "total_input_tokens": 114373,
+      "total_output_tokens": 18381,
+      "total_cached_tokens": 63232,
+      "mean_tool_calls": 4.19,
+      "mean_wall_seconds": 9.0
+    },
+    "append_only_notes": {
+      "n": 32,
+      "pass": 8,
+      "fail": 14,
+      "infra_error": 10,
+      "timeout": 0,
+      "pass_rate": 0.25,
+      "vs_memory_off": {
+        "wins": 0,
+        "losses": 1,
+        "ties_both_pass": 8,
+        "ties_both_fail": 23,
+        "net_gain": -1
+      },
+      "total_input_tokens": 197596,
+      "total_output_tokens": 16647,
+      "total_cached_tokens": 142784,
+      "mean_tool_calls": 4.12,
+      "mean_wall_seconds": 8.55
+    },
+    "raw_fts_transcripts": {
+      "n": 32,
+      "pass": 12,
+      "fail": 10,
+      "infra_error": 10,
+      "timeout": 0,
+      "pass_rate": 0.375,
+      "vs_memory_off": {
+        "wins": 3,
+        "losses": 0,
+        "ties_both_pass": 9,
+        "ties_both_fail": 20,
+        "net_gain": 3
+      },
+      "total_input_tokens": 203494,
+      "total_output_tokens": 19559,
+      "total_cached_tokens": 135360,
+      "mean_tool_calls": 4.12,
+      "mean_wall_seconds": 9.39
+    },
+    "specmem_fresh": {
+      "n": 32,
+      "pass": 11,
+      "fail": 12,
+      "infra_error": 9,
+      "timeout": 0,
+      "pass_rate": 0.3438,
+      "vs_memory_off": {
+        "wins": 5,
+        "losses": 3,
+        "ties_both_pass": 6,
+        "ties_both_fail": 18,
+        "net_gain": 2
+      },
+      "total_input_tokens": 205825,
+      "total_output_tokens": 19640,
+      "total_cached_tokens": 126784,
+      "mean_tool_calls": 4.44,
+      "mean_wall_seconds": 9.55
+    }
+  },
+  "dev_fa_dedup_key": {
+    "memory_off": {
+      "n": 1,
+      "pass": 0,
+      "fail": 1,
+      "infra_error": 0,
+      "timeout": 0,
+      "pass_rate": 0.0,
+      "vs_memory_off": {
+        "wins": 0,
+        "losses": 0,
+        "ties_both_pass": 0,
+        "ties_both_fail": 1,
+        "net_gain": 0
+      },
+      "total_input_tokens": 2072,
+      "total_output_tokens": 675,
+      "total_cached_tokens": 704,
+      "mean_tool_calls": 2.0,
+      "mean_wall_seconds": 8.7
+    },
+    "append_only_notes": {
+      "n": 1,
+      "pass": 0,
+      "fail": 1,
+      "infra_error": 0,
+      "timeout": 0,
+      "pass_rate": 0.0,
+      "vs_memory_off": {
+        "wins": 0,
+        "losses": 0,
+        "ties_both_pass": 0,
+        "ties_both_fail": 1,
+        "net_gain": 0
+      },
+      "total_input_tokens": 3906,
+      "total_output_tokens": 649,
+      "total_cached_tokens": 1920,
+      "mean_tool_calls": 2.0,
+      "mean_wall_seconds": 10.58
+    },
+    "raw_fts_transcripts": {
+      "n": 1,
+      "pass": 0,
+      "fail": 1,
+      "infra_error": 0,
+      "timeout": 0,
+      "pass_rate": 0.0,
+      "vs_memory_off": {
+        "wins": 0,
+        "losses": 0,
+        "ties_both_pass": 0,
+        "ties_both_fail": 1,
+        "net_gain": 0
+      },
+      "total_input_tokens": 6993,
+      "total_output_tokens": 785,
+      "total_cached_tokens": 4608,
+      "mean_tool_calls": 4.0,
+      "mean_wall_seconds": 13.69
+    },
+    "specmem_fresh": {
+      "n": 1,
+      "pass": 0,
+      "fail": 1,
+      "infra_error": 0,
+      "timeout": 0,
+      "pass_rate": 0.0,
+      "vs_memory_off": {
+        "wins": 0,
+        "losses": 0,
+        "ties_both_pass": 0,
+        "ties_both_fail": 1,
+        "net_gain": 0
+      },
+      "total_input_tokens": 6459,
+      "total_output_tokens": 779,
+      "total_cached_tokens": 3648,
+      "mean_tool_calls": 4.0,
+      "mean_wall_seconds": 11.24
+    }
+  },
+  "smoke_ts_dedup_order": {
+    "memory_off": {
+      "n": 1,
+      "pass": 1,
+      "fail": 0,
+      "infra_error": 0,
+      "timeout": 0,
+      "pass_rate": 1.0,
+      "vs_memory_off": {
+        "wins": 0,
+        "losses": 0,
+        "ties_both_pass": 1,
+        "ties_both_fail": 0,
+        "net_gain": 0
+      },
+      "total_input_tokens": 4549,
+      "total_output_tokens": 843,
+      "total_cached_tokens": 3008,
+      "mean_tool_calls": 4.0,
+      "mean_wall_seconds": 11.7
+    },
+    "append_only_notes": {
+      "n": 1,
+      "pass": 1,
+      "fail": 0,
+      "infra_error": 0,
+      "timeout": 0,
+      "pass_rate": 1.0,
+      "vs_memory_off": {
+        "wins": 0,
+        "losses": 0,
+        "ties_both_pass": 1,
+        "ties_both_fail": 0,
+        "net_gain": 0
+      },
+      "total_input_tokens": 9214,
+      "total_output_tokens": 619,
+      "total_cached_tokens": 5504,
+      "mean_tool_calls": 5.0,
+      "mean_wall_seconds": 10.99
+    },
+    "raw_fts_transcripts": {
+      "n": 1,
+      "pass": 1,
+      "fail": 0,
+      "infra_error": 0,
+      "timeout": 0,
+      "pass_rate": 1.0,
+      "vs_memory_off": {
+        "wins": 0,
+        "losses": 0,
+        "ties_both_pass": 1,
+        "ties_both_fail": 0,
+        "net_gain": 0
+      },
+      "total_input_tokens": 9840,
+      "total_output_tokens": 766,
+      "total_cached_tokens": 5888,
+      "mean_tool_calls": 5.0,
+      "mean_wall_seconds": 12.45
+    },
+    "specmem_fresh": {
+      "n": 1,
+      "pass": 1,
+      "fail": 0,
+      "infra_error": 0,
+      "timeout": 0,
+      "pass_rate": 1.0,
+      "vs_memory_off": {
+        "wins": 0,
+        "losses": 0,
+        "ties_both_pass": 1,
+        "ties_both_fail": 0,
+        "net_gain": 0
+      },
+      "total_input_tokens": 9710,
+      "total_output_tokens": 735,
+      "total_cached_tokens": 6080,
+      "mean_tool_calls": 5.0,
+      "mean_wall_seconds": 11.94
+    }
+  },
+  "all_34_tasks": {
+    "memory_off": {
+      "n": 34,
+      "pass": 10,
+      "fail": 14,
+      "infra_error": 10,
+      "timeout": 0,
+      "pass_rate": 0.2941,
+      "vs_memory_off": {
+        "wins": 0,
+        "losses": 0,
+        "ties_both_pass": 10,
+        "ties_both_fail": 24,
+        "net_gain": 0
+      },
+      "total_input_tokens": 120994,
+      "total_output_tokens": 19899,
+      "total_cached_tokens": 66944,
+      "mean_tool_calls": 4.12,
+      "mean_wall_seconds": 9.07
+    },
+    "append_only_notes": {
+      "n": 34,
+      "pass": 9,
+      "fail": 15,
+      "infra_error": 10,
+      "timeout": 0,
+      "pass_rate": 0.2647,
+      "vs_memory_off": {
+        "wins": 0,
+        "losses": 1,
+        "ties_both_pass": 9,
+        "ties_both_fail": 24,
+        "net_gain": -1
+      },
+      "total_input_tokens": 210716,
+      "total_output_tokens": 17915,
+      "total_cached_tokens": 150208,
+      "mean_tool_calls": 4.09,
+      "mean_wall_seconds": 8.68
+    },
+    "raw_fts_transcripts": {
+      "n": 34,
+      "pass": 13,
+      "fail": 11,
+      "infra_error": 10,
+      "timeout": 0,
+      "pass_rate": 0.3824,
+      "vs_memory_off": {
+        "wins": 3,
+        "losses": 0,
+        "ties_both_pass": 10,
+        "ties_both_fail": 21,
+        "net_gain": 3
+      },
+      "total_input_tokens": 220327,
+      "total_output_tokens": 21110,
+      "total_cached_tokens": 145856,
+      "mean_tool_calls": 4.15,
+      "mean_wall_seconds": 9.6
+    },
+    "specmem_fresh": {
+      "n": 34,
+      "pass": 12,
+      "fail": 13,
+      "infra_error": 9,
+      "timeout": 0,
+      "pass_rate": 0.3529,
+      "vs_memory_off": {
+        "wins": 5,
+        "losses": 3,
+        "ties_both_pass": 7,
+        "ties_both_fail": 19,
+        "net_gain": 2
+      },
+      "total_input_tokens": 221994,
+      "total_output_tokens": 21154,
+      "total_cached_tokens": 136512,
+      "mean_tool_calls": 4.44,
+      "mean_wall_seconds": 9.67
+    }
+  },
+  "anchored_freshness_check": {
+    "append_only_notes": {
+      "fresh_recalled": true,
+      "comment_only_kept": true,
+      "stale_injected": true
+    },
+    "raw_fts_transcripts": {
+      "fresh_recalled": true,
+      "comment_only_kept": true,
+      "stale_injected": true
+    },
+    "specmem_fresh": {
+      "fresh_recalled": true,
+      "comment_only_kept": true,
+      "stale_injected": false
+    }
+  }
+}

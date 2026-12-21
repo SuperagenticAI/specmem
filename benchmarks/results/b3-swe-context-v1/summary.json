@@ -1,0 +1,66 @@
+{
+  "phase": "B3_swe_context_bench_lite_offline_retrieval",
+  "candidate": {
+    "installed_version": "1.0.0b2",
+    "package_path": "/private/tmp/b3-venv/lib/python3.13/site-packages/specmem/__init__.py",
+    "isolated_from_checkout": true
+  },
+  "pinned_commit": "12ad6ab14e18e9378e1e293c9edbc3f7ce43d27b",
+  "past_experiences_indexed": 300,
+  "target_issues_evaluated": 99,
+  "feed_digest_sha256": "7f1f44a06d1a916068a2978a7070b4d3502cd4a25370e67ed64fd44b638b1d9d",
+  "by_arm": {
+    "memory_off": {
+      "n": 99,
+      "file_localization_hits": 0,
+      "file_localization_rate": 0.0,
+      "module_localization_hits": 0,
+      "module_localization_rate": 0.0,
+      "repo_match_hits": 0,
+      "repo_match_rate": 0.0,
+      "mean_prompt_tokens": 0,
+      "p50_ms": 0.0,
+      "p95_ms": 0.0,
+      "disk_bytes": 6
+    },
+    "append_only_notes": {
+      "n": 99,
+      "file_localization_hits": 1,
+      "file_localization_rate": 0.0101,
+      "module_localization_hits": 51,
+      "module_localization_rate": 0.5152,
+      "repo_match_hits": 38,
+      "repo_match_rate": 0.3838,
+      "mean_prompt_tokens": 600,
+      "p50_ms": 0.07,
+      "p95_ms": 0.077,
+      "disk_bytes": 262800
+    },
+    "raw_fts_transcripts": {
+      "n": 99,
+      "file_localization_hits": 67,
+      "file_localization_rate": 0.6768,
+      "module_localization_hits": 96,
+      "module_localization_rate": 0.9697,
+      "repo_match_hits": 98,
+      "repo_match_rate": 0.9899,
+      "mean_prompt_tokens": 599.8,
+      "p50_ms": 0.91,
+      "p95_ms": 1.087,
+      "disk_bytes": 516102
+    },
+    "specmem_fresh": {
+      "n": 99,
+      "file_localization_hits": 58,
+      "file_localization_rate": 0.5859,
+      "module_localization_hits": 90,
+      "module_localization_rate": 0.9091,
+      "repo_match_hits": 89,
+      "repo_match_rate": 0.899,
+      "mean_prompt_tokens": 481.2,
+      "p50_ms": 18.843,
+      "p95_ms": 24.613,
+      "disk_bytes": 4628486
+    }
+  }
+}

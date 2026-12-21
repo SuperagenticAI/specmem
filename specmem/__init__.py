@@ -22,7 +22,7 @@ from .repository import RepositoryMemory
 try:
     __version__ = version("specmem")
 except PackageNotFoundError:
-    __version__ = "1.0.0b2"
+    __version__ = "1.0.0"
 
 __all__ = [
     "RepositoryMemory",

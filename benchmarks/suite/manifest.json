@@ -1,0 +1,149 @@
+{
+  "suite_version": "b0.2-v1",
+  "frozen_date_utc": "2026-12-21",
+  "status": "frozen_pending_codex_b0_2_audit",
+  "candidate": {
+    "package": "specmem",
+    "version": "1.0.0b2",
+    "source": "pypi",
+    "wheel_filename": "specmem-1.0.0b2-py3-none-any.whl",
+    "wheel_sha256": "3d7c8d80f2c5b51bc3adbe7fafdb0a888ef54417a5d73c4f7fd5075c50a073ad",
+    "sdist_sha256": "2a2ed7595f54977c4633092dfb3c0735ed132d2145966d2c9c6331847bb9e04f",
+    "isolated_import_required": true
+  },
+  "tracks": {
+    "offline_retrieval": {
+      "description": "Deterministic retrieval, staleness, leakage, abstention, token budget, and latency checks without LLM calls.",
+      "requires_llm_api_key": false,
+      "reported_separately": true
+    },
+    "live_agent": {
+      "description": "End-to-end coding agent execution evaluated strictly on executable hidden repository tests.",
+      "requires_llm_api_key": true,
+      "reported_separately": true,
+      "primary_api_provider": {
+        "name": "alibaba_model_studio",
+        "base_url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+        "env_var": "DASHSCOPE_API_KEY",
+        "default_model": "qwen3-coder-plus",
+        "temperature": 0.0
+      },
+      "optional_cli_track": {
+        "allowed_harnesses": ["codex", "claude-code", "antigravity"],
+        "auth_policy": "preauthenticated_vendor_cli_only_no_credential_extraction"
+      }
+    }
+  },
+  "budget_modes": {
+    "default": {
+      "description": "Each competitor uses its own documented recommended default recall budget and settings.",
+      "max_recall_tokens": null
+    },
+    "equal_600": {
+      "description": "Strict equal-token-budget comparison capping recalled memory context to 600 estimated tokens.",
+      "max_recall_tokens": 600
+    }
+  },
+  "seeds": [42, 137, 271],
+  "pilot_policy": {
+    "pilot_max_tasks": 30,
+    "pilot_label": "pilot_only_insufficient_for_global_rank_claim",
+    "full_claim_requires": [
+      "codex_b0_fairness_audit_pass",
+      "full_held_out_suite_run",
+      "codex_b5_independent_reproduction",
+      "public_manifest_and_raw_traces"
+    ]
+  },
+  "benchmarks": {
+    "B1_memtrace_bench": {
+      "phase": "B1",
+      "repo_url": "https://github.com/huyuelin/MemTrace-Bench.git",
+      "pinned_commit": "98f4d4841ca6ebadca1dc1fcb303220b1daaf7f1",
+      "primary_metric": "harmful_stale_memory_and_leakage_rate",
+      "supports_offline_retrieval": true,
+      "supports_live_agent": true,
+      "upstream_requires_api_key_for_full_run": true,
+      "upstream_dataset_note": "Pinned benchmark_v1.json (4200 rows) uses mock_org repos with empty prelude/memories and 437 overlapping train/test URLs; treat as hazard taxonomy / custom retrieval pilot labeled separately from upstream reproduction."
+    },
+    "B2_agent_memory_bench": {
+      "phase": "B2",
+      "repo_url": "https://github.com/GiulioDER/agent-memory-bench.git",
+      "pinned_commit": "f460123bf7cc951bf09af8ccb37135d365c42211",
+      "primary_metric": "executable_coding_pass_rate_and_regressions",
+      "supports_offline_retrieval": false,
+      "supports_live_agent": true,
+      "upstream_requires_api_key_for_full_run": true
+    },
+    "B3_swe_context_bench": {
+      "phase": "B3",
+      "repo_url": "https://github.com/jiayuanz3/SWEContextBench.git",
+      "pinned_commit": "12ad6ab14e18e9378e1e293c9edbc3f7ce43d27b",
+      "primary_metric": "cross_session_learning_pass_rate_and_token_delta",
+      "supports_offline_retrieval": false,
+      "supports_live_agent": true,
+      "upstream_requires_api_key_for_full_run": true
+    },
+    "B4_vibemem_bench": {
+      "phase": "B4",
+      "repo_url": "https://github.com/AlibabaResearch/DAMO-ConvAI.git",
+      "subdir": "VibeMemBench",
+      "huggingface_dataset": "Tongyi-ConvAI/VibeMemBench",
+      "huggingface_dataset_revision": "11164976b4f920cdb0d0cd570ca572e49acea1e8",
+      "paper": "https://arxiv.org/abs/2609.23570",
+      "pinned_commit": "faf754671f5b850e1b4d1ff870db37a6a2480df6",
+      "primary_metric": "real_repo_executable_pass_rate_vs_memory_off",
+      "supports_offline_retrieval": false,
+      "supports_live_agent": true,
+      "upstream_requires_api_key_for_full_run": true
+    }
+  },
+  "competitors": [
+    {"id": "memory_off", "tier": 1, "kind": "control", "recommended_config": "Zero cross-session memory; raw checkout only."},
+    {"id": "static_guidance", "tier": 1, "kind": "static_files", "recommended_config": "Actual repository AGENTS.md / CLAUDE.md only; native CLI auto-memory explicitly disabled."},
+    {"id": "append_only_notes", "tier": 1, "kind": "local_baseline", "recommended_config": "Unanchored append-only Markdown notes with no freshness verification or task TTL."},
+    {"id": "raw_fts_transcripts", "tier": 1, "kind": "local_baseline", "recommended_config": "Persistent SQLite FTS5 BM25 transcript retriever (zero-LLM Bitter Lesson / deja-vu peer, no Git freshness)."},
+    {"id": "native_cli_memory", "tier": 1, "kind": "native_harness", "recommended_config": "Vendor native CLI memory enabled; static AGENTS.md / CLAUDE.md kept separate."},
+    {"id": "claude_mem", "tier": 1, "kind": "local_oss", "recommended_config": "Default local claude-mem hook/MCP configuration."},
+    {"id": "hindsight", "tier": 1, "kind": "local_oss", "recommended_config": "Default local Hindsight continual-learning store."},
+    {"id": "clickhouse_loom", "tier": 1, "kind": "local_oss", "recommended_config": "Local ClickHouse Loom instance with code-linked staleness checks."},
+    {"id": "mem0", "tier": 1, "kind": "local_oss", "recommended_config": "Local open-source Mem0 with recommended vector/extraction setup."},
+    {"id": "membrick", "tier": 1, "kind": "local_oss", "recommended_config": "Local Membrick current-state retrieval setup."},
+    {"id": "deja_vu", "tier": 1, "kind": "local_oss", "recommended_config": "Local zero-LLM deja-vu transcript indexer."},
+    {"id": "letta", "tier": 1, "kind": "local_oss", "recommended_config": "Local Letta stateful agent memory."},
+    {"id": "specmem_full", "tier": 1, "kind": "candidate", "recommended_config": "Published PyPI specmem==1.0.0b2 with all layers enabled."},
+    {"id": "supermemory", "tier": 2, "kind": "hosted_conditional", "env_var": "SUPERMEMORY_API_KEY", "recommended_config": "Public Supermemory API (no reverse engineering; verify API terms before public run)."}
+  ],
+  "excluded_competitors": [
+    {
+      "id": "memoon",
+      "reason": "Excluded: HarnessRouter Terms of Service Section 4.4 restricts competitive benchmarking unless expressly permitted."
+    }
+  ],
+  "specmem_ablations": [
+    {"id": "specmem_lexical", "description": "SQLite + FTS5 lexical search only (no file/AST freshness anchoring)."},
+    {"id": "specmem_fresh", "description": "Lexical search + Git blob SHA-1 and whole-module Python AST freshness verification."},
+    {"id": "specmem_graph", "description": "Freshness + incremental SQLite symbol & import graph expansion."},
+    {"id": "specmem_guidance", "description": "Freshness + selective Markdown guidance & SKILL.md metadata discovery."},
+    {"id": "specmem_vectors", "description": "Freshness + optional local sentence-transformers embeddings (flat backend)."},
+    {"id": "specmem_full", "description": "Full SpecMem 1.0.0b2 configuration (freshness + graph + guidance + optional local vectors)."}
+  ],
+  "exclusions": {
+    "forbidden_index_globs": [
+      "tests/*",
+      "test/*",
+      "*_test.py",
+      "test_*.py",
+      "*.test.ts",
+      "*.spec.ts",
+      "gold_patch*",
+      "eval_tests/*",
+      "hidden_tests/*",
+      "answers/*",
+      "reference_solution*",
+      ".env",
+      ".env.*"
+    ],
+    "split_policy": "Split development/calibration repositories strictly from held-out evaluation repositories. Never index hidden tests or reference patches."
+  }
+}
