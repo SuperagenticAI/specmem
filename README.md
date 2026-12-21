@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Unified Pragmatic Memory for Every Coding Agent</strong><br/>
-  <em>The first-ever Agent Experience (AgentEx) platform built for AI coding agents — memory that checks the code before answering.</em>
+  <em>The first-ever Agent Experience (AgentEx) platform built for AI coding agents.</em>
 </p>
 
 <p align="center">
@@ -26,17 +26,29 @@
 
 ---
 
+## Launch Film
+
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=H8ljeisf27A">
+    <img src="https://img.youtube.com/vi/H8ljeisf27A/maxresdefault.jpg" alt="Watch the SpecMem 1.0 Launch Film" width="760" />
+  </a>
+  <br/>
+  <a href="https://www.youtube.com/watch?v=H8ljeisf27A"><strong>▶ Watch SpecMem 1.0 Launch Film on YouTube</strong></a>
+</p>
+
+---
+
 ## Why SpecMem 1.0?
 
-Coding agents generate code fast—then start the next session knowing nothing. Worse, when teams bolt on generic chat memory, **stale advice silently poisons new sessions**:
+Coding agents generate code fast, then start the next session knowing nothing. Worse, when teams bolt on generic chat memory, **stale advice silently poisons new sessions**:
 
 > A billing agent remembers that `parseInvoice` expects **integer cents**. Someone refactors `src/parser.py` to accept **decimal dollars** on another branch. Generic vector/chat memory still injects *"Use integer cents"* because the keywords match.
 >
-> **SpecMem** checks the anchored file's Git blob SHA-1 and comment-insensitive AST symbol body hash against your live working tree *before* answering—**automatically withholding stale advice** while keeping the original record inspectable.
+> **SpecMem** checks the anchored file's Git blob SHA-1 and comment-insensitive AST symbol body hash against your live working tree *before* answering, **automatically withholding stale advice** while keeping the original record inspectable.
 
 ### Key principles
 - **Zero third-party runtime dependencies:** Pure Python 3.11+, Git, and SQLite + FTS5. No Docker, no cloud account, no background daemon.
-- **Deterministic ranking (`1.0.0`):** Exact anchors, lexical tokens, FTS5 BM25, and Reciprocal Rank Fusion break ties via a stable content/source key—100% invariant to random record UUIDs.
+- **Deterministic ranking (`1.0.0`):** Exact anchors, lexical tokens, FTS5 BM25, and Reciprocal Rank Fusion break ties via a stable content/source key, 100% invariant to random record UUIDs.
 - **One repository-scoped memory across agents:** Share verified decisions seamlessly across **Claude Code**, **Codex**, **Antigravity**, and **Grok Build** using the same `--agent` name.
 - **Prompt-cache-safe & explicit control:** No silent auto-memory dumping kilobytes of unpruned notes on session start. Task-local TTL scopes (`--scope task`), revision-checked corrections, and tombstone-backed `forget`.
 
@@ -44,7 +56,7 @@ Coding agents generate code fast—then start the next session knowing nothing. 
 
 ## Installation
 
-### One-line `curl` installer (macOS, Linux, WSL — no `sudo`)
+### One-line `curl` installer (macOS, Linux, WSL; no `sudo`)
 
 ```sh
 curl -fsSL https://super-agentic.ai/specmem/install.sh | sh
@@ -113,7 +125,7 @@ Untrusted MCP clients cannot approve proposals, mutate existing records, call `f
 
 ---
 
-## Architecture — Four Local Retrieval Layers
+## Architecture: Four Local Retrieval Layers
 
 ```mermaid
 flowchart LR
@@ -191,11 +203,11 @@ memory.record_check(
 
 ## Memory Lifecycle Controls
 
-- `list` — Inspect up to 500 active records and staged proposals.
-- `accept ID` — Approve a proposal so it enters default recall.
-- `correct ID "replacement" --revision 1` — Supersede old advice with optimistic concurrency checks.
-- `forget ID --revision 1` — Delete the record and lineage, purge FTS5 indexes, and suppress replay.
-- `export` / `import FILE [--apply]` — Portable JSON export and reviewed proposal import.
+- `list`: Inspect up to 500 active records and staged proposals.
+- `accept ID`: Approve a proposal so it enters default recall.
+- `correct ID "replacement" --revision 1`: Supersede old advice with optimistic concurrency checks.
+- `forget ID --revision 1`: Delete the record and lineage, purge FTS5 indexes, and suppress replay.
+- `export` / `import FILE [--apply]`: Portable JSON export and reviewed proposal import.
 
 ---
 
@@ -231,4 +243,4 @@ Full documentation is published at **[superagenticai.github.io/specmem](https://
 
 ## License
 
-Apache 2.0 — Built by [Superagentic AI](https://super-agentic.ai). SuperQode bundles this engine for Superagents.
+Apache 2.0. Built by [Superagentic AI](https://super-agentic.ai). SuperQode bundles this engine for Superagents.
