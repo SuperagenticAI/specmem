@@ -1,6 +1,18 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/SuperagenticAI/specmem/main/docs/assets/logo.png" alt="SpecMem Logo" width="140" />
+</p>
+
 # SpecMem
 
 **Memory for coding agents that checks the code before answering.**
+
+<p>
+  <a href="https://superagenticai.github.io/specmem/"><strong>📚 Documentation</strong></a> ·
+  <a href="https://super-agentic.ai/specmem"><strong>🌐 Website</strong></a> ·
+  <a href="https://super-agentic.ai/benchmarks/specmem"><strong>📊 Benchmarks</strong></a> ·
+  <a href="https://pypi.org/project/specmem/"><strong>📦 PyPI</strong></a> ·
+  <a href="https://github.com/SuperagenticAI/specmem"><strong>⭐ GitHub</strong></a>
+</p>
 
 A billing agent remembers that `parseInvoice` accepts cents. Someone changes the parser to use decimals on another branch. SpecMem checks the file and symbol content before returning the old advice—withholding stale guidance automatically while keeping the original record available for inspection.
 
