@@ -1,7 +1,8 @@
 <div align="center" style="margin: 1.5rem 0 2rem 0;">
   <img src="assets/logo.png" alt="SpecMem Logo" width="128" style="border-radius: 24px;" />
   <h1>SpecMem 1.0</h1>
-  <p><strong>Memory for coding agents that checks the code before answering.</strong></p>
+  <p><strong>Unified Pragmatic Memory for Every Coding Agent</strong></p>
+  <p><em>The first-ever Agent Experience (AgentEx) platform built for AI coding agents — memory that checks the code before answering.</em></p>
   <p>Python 3.11+ · Git · SQLite + FTS5 · Zero third-party runtime dependencies · Apache-2.0 · macOS & Linux</p>
 </div>
 

@@ -5,7 +5,8 @@
 <h1 align="center">SpecMem</h1>
 
 <p align="center">
-  <strong>Memory for coding agents that checks the code before answering.</strong>
+  <strong>Unified Pragmatic Memory for Every Coding Agent</strong><br/>
+  <em>The first-ever Agent Experience (AgentEx) platform built for AI coding agents — memory that checks the code before answering.</em>
 </p>
 
 <p align="center">
