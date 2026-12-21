@@ -126,7 +126,7 @@ specmem --agent billing import backup.json --apply
 ```
 
 ### `index`
-Build optional local vector indexes from accepted memories (requires vector extras — see [Optional Vector Retrieval](../retrieval.md)):
+Build optional local vector indexes from accepted memories (requires vector extras; see [Optional Vector Retrieval](../retrieval.md)):
 
 ```sh
 specmem --agent billing index

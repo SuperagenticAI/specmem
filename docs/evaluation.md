@@ -18,7 +18,7 @@ Single-run exploratory adaptation using `qwen3-coder-flash` (`temperature=0.0`, 
 | **Mem0** (`infer=False`, Qdrant + MiniLM) | Local · Qdrant + Embeddings | 15 / 32 | 46.9% | +5 / 0 | 14.16 |
 | **ClickHouse Loom** (`v1.4.2`) | Local Docker · ClickHouse + `bge-small` | 14 / 32 | 43.8% | +5 / -1 | 15.24 |
 | **Membrick** (Rust pkg) | Local · Rust | 14 / 32 | 43.8% | +9 / -5 | 15.07 |
-| Memory disabled (control) | None | 10 / 32 | 31.2% | — | 14.45 |
+| Memory disabled (control) | None | 10 / 32 | 31.2% | baseline | 14.45 |
 
 *Scope limits:* One configuration and one run per task; generated patches were not retained for replay; token accounting in the first 136 cells was redacted before a trace-writer fix and is recorded as `unknown` in the full report.
 

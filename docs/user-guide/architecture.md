@@ -9,7 +9,7 @@ SpecMem 1.0 is built around one core engineering principle: **the live Git worki
 ### 1. Persistent verified memory (`SQLite + FTS5 + BM25 + deterministic RRF`)
 - Every record lives in a local SQLite database scoped by repository identity (shared Git common directory across worktrees; isolated across separate clones) and `--agent`.
 - Retrieval fuses exact path/symbol anchor matches, normalized lexical token overlap, and FTS5 BM25 via Reciprocal Rank Fusion (`k = 60`).
-- **Deterministic ranking (1.0.0):** Every tie-break across exact anchors, lexical tokens, FTS5 BM25, pinned items, and final RRF uses a stable deterministic key `(source_key, sha256(text))` — completely invariant to random record UUIDs.
+- **Deterministic ranking (1.0.0):** Every tie-break across exact anchors, lexical tokens, FTS5 BM25, pinned items, and final RRF uses a stable deterministic key `(source_key, sha256(text))`, completely invariant to random record UUIDs.
 
 ### 2. Live Git & AST freshness verification
 - When a memory is anchored with `--file` and/or `--symbol`, SpecMem stores:

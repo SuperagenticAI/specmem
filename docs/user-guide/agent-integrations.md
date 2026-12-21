@@ -56,5 +56,5 @@ specmem-mcp --repo /absolute/path/to/repo --agent billing
 ## Sharing memory across harnesses
 
 1. Keep the **same `--agent` name** (e.g., `billing` or `backend`) in Claude Code, Codex, Antigravity, and Grok Build.
-2. SpecMem derives repository identity from the shared Git common directory — linked Git worktrees share memory, while separate clones remain isolated.
+2. SpecMem derives repository identity from the shared Git common directory: linked Git worktrees share memory, while separate clones remain isolated.
 3. All records stay in your local SQLite database under `~/.local/share/specmem` (or `$SPECMEM_HOME`), never uploaded to third-party servers.

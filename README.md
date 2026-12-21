@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/SuperagenticAI/specmem/actions/workflows/ci.yml"><img src="https://github.com/SuperagenticAI/specmem/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="https://pypi.org/project/specmem/"><img src="https://img.shields.io/badge/PyPI-1.0.0-0D8A53?style=flat-square" alt="PyPI 1.0.0" /></a>
   <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/python-3.11+-3776AB?style=flat-square" alt="Python 3.11+" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square" alt="Apache 2.0" /></a>
@@ -218,7 +219,7 @@ In one independently audited exploratory evaluation of **SpecMem `1.0.0b2`** usi
 *These results describe one configuration and one run per task; `1.0.0` additionally fixes non-deterministic UUID tie-breaking discovered during the audit.*
 
 - **[Interactive Benchmark Hub](https://super-agentic.ai/benchmarks/specmem)**
-- **[Audited B1–B4 Benchmark Summary](benchmarks/results/SUMMARY_B1_B4.md)**
+- **[Full Audited Benchmark Summary](benchmarks/results/SUMMARY_B1_B4.md)**
 - **[Step-by-Step Reproduction Guide (CLI + Docker)](benchmarks/REPRODUCE.md)**
 
 ---
@@ -243,4 +244,4 @@ Full documentation is published at **[superagenticai.github.io/specmem](https://
 
 ## License
 
-Apache 2.0. Built by [Superagentic AI](https://super-agentic.ai). SuperQode bundles this engine for Superagents.
+Apache 2.0. Built by [Superagentic AI](https://super-agentic.ai).
