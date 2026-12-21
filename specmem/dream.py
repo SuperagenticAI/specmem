@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from .freshness import extract_candidate_anchors, symbols_still_fresh
+from .freshness import evidence_still_equivalent, extract_candidate_anchors
 
 _NEG_RE = re.compile(
     r"\b(?:never|do\s+not|don't|dont|avoid|forbid|forbidden|disable|disabled|no\s+longer|stop)\b",
@@ -187,8 +187,11 @@ def run_dream(
             applicability = entry.get("applicability", "current")
             reason = entry.get("applicability_reason", "")
             if applicability != "current":
-                sym_hashes = meta.get("symbol_hashes")
-                if not (isinstance(sym_hashes, dict) and symbols_still_fresh(memory.root, sym_hashes)):
+                ast_hashes = meta.get("module_ast_hashes")
+                if not (
+                    isinstance(ast_hashes, dict)
+                    and evidence_still_equivalent(memory.root, rec.get("evidence") or (), ast_hashes)
+                ):
                     stale.append(
                         {
                             "id": rec["id"],

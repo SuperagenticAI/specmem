@@ -7,15 +7,26 @@ import os
 import re
 import subprocess
 import time
+import uuid
 from pathlib import Path
 from typing import Iterable
 
-from .core import EvidenceRef, RecallHit, RecallResult, RepoSnapshot, RevisionConflictError, SpecMemStore
+from .core import (
+    EvidenceRef,
+    RecallHit,
+    RecallResult,
+    RepoSnapshot,
+    RevisionConflictError,
+    SpecMemStore,
+    is_exact_polarity_inversion,
+)
 from .freshness import (
+    evidence_still_equivalent,
     extract_candidate_anchors,
     git_blob_sha1,
+    is_direct_contradiction,
+    module_ast_hashes,
     symbol_body_hashes,
-    symbols_still_fresh,
 )
 
 DEFAULT_TASK_TTL_SECONDS = 4 * 3600
@@ -42,7 +53,13 @@ class RepositoryMemory:
     """Bind one agent to a Git common directory. Never change checkout files."""
 
     def __init__(
-        self, repo: str | Path, agent: str, *, home: str | Path | None = None, vectors=None
+        self,
+        repo: str | Path,
+        agent: str,
+        *,
+        home: str | Path | None = None,
+        vectors=None,
+        task_id: str = "",
     ):
         path = Path(repo).expanduser().resolve()
         top = git(path, "rev-parse", "--show-toplevel")
@@ -68,6 +85,7 @@ class RepositoryMemory:
         self.store = SpecMemStore(state / (self.repo_id + ".sqlite3"), repo_id=self.repo_id)
         self.vectors = vectors
         self.scopes = (("agent", self.agent), ("task", self.agent))
+        self._instance_task_id = task_id.strip() or f"inst:{uuid.uuid4().hex[:12]}"
 
     def __enter__(self):
         return self
@@ -142,48 +160,39 @@ class RepositoryMemory:
         files: Iterable[str] = (),
         symbols: Iterable[str] = (),
         kind: str = "decision",
+        scope: str = "agent",
     ) -> list[dict]:
-        """Detect active accepted memories that likely contradict or overlap with ``text``."""
-        new_tokens = {
-            t
-            for t in re.findall(r"[a-z0-9_]{3,}", text.casefold())
-            if t not in _CONFLICT_STOPWORDS
-        }
-        wanted_files = set(files)
-        wanted_syms = {s.casefold() for s in symbols if s}
+        """Detect active accepted memories in the same scope/owner that directly contradict ``text``."""
+        wanted_files = [str(f) for f in files if str(f).strip()]
+        wanted_syms = [str(s) for s in symbols if str(s).strip()]
+        target_scopes = ((scope, self.agent),)
         conflicts: list[dict] = []
         now = time.time()
-        for entry in self.store.list_records(allowed_scopes=self.scopes, limit=200):
+        for entry in self.store.list_records(allowed_scopes=target_scopes, limit=200):
             row = entry.get("record", entry)
-            if row.get("status") != "accepted":
+            if row.get("status") != "accepted" or row.get("scope") != scope:
+                continue
+            if row.get("owner_id") != self.agent:
                 continue
             meta = row.get("metadata") or {}
             exp = meta.get("expires_at")
             if isinstance(exp, (int, float)) and exp <= now:
                 continue
+            if scope == "task" and meta.get("task_key") != self._instance_task_id:
+                continue
             row_text = str(row.get("text") or "")
             if row_text.strip().casefold() == text.strip().casefold():
                 continue
-            row_files = {p for e in (row.get("evidence") or []) for p in (e.get("file_paths") or ())}
-            row_syms = {
-                s.casefold()
-                for e in (row.get("evidence") or [])
-                for s in (e.get("symbols") or ())
-            }
-            row_tokens = {
-                t
-                for t in re.findall(r"[a-z0-9_]{3,}", row_text.casefold())
-                if t not in _CONFLICT_STOPWORDS
-            }
-            union = new_tokens | row_tokens
-            jaccard = (len(new_tokens & row_tokens) / len(union)) if union else 0.0
-            shared_anchors = bool(
-                (wanted_files and (wanted_files & row_files))
-                or (wanted_syms and (wanted_syms & row_syms))
-            )
-            if shared_anchors and jaccard >= 0.2:
-                conflicts.append(row)
-            elif jaccard >= 0.45 and row.get("kind") == kind:
+            row_files = [p for e in (row.get("evidence") or []) for p in (e.get("file_paths") or ())]
+            row_syms = [s for e in (row.get("evidence") or []) for s in (e.get("symbols") or ())]
+            if is_exact_polarity_inversion(
+                text,
+                row_text,
+                files_a=wanted_files,
+                files_b=row_files,
+                symbols_a=wanted_syms,
+                symbols_b=row_syms,
+            ):
                 conflicts.append(row)
         return conflicts
 
@@ -204,6 +213,7 @@ class RepositoryMemory:
         supersedes: str | None = None,
         supersede_conflicts: bool = False,
         auto_anchor: bool = False,
+        extra_metadata: dict | None = None,
     ):
         if kind not in {
             "decision",
@@ -228,19 +238,16 @@ class RepositoryMemory:
         if any(not value for value in snapshot.file_blobs.values()):
             raise ValueError("A file anchor could not be read")
 
-        sym_hashes: dict[str, dict[str, str | None]] = {}
-        if eff_files and eff_symbols:
-            for fpath in eff_files:
-                hmap = symbol_body_hashes(self.root, fpath, eff_symbols)
-                if any(hmap.values()):
-                    sym_hashes[fpath] = hmap
+        ast_hashes = module_ast_hashes(self.root, eff_files) if eff_files else {}
 
-        metadata: dict = {}
-        if sym_hashes:
-            metadata["symbol_hashes"] = sym_hashes
+        metadata: dict = dict(extra_metadata) if extra_metadata else {}
+        if ast_hashes:
+            metadata["module_ast_hashes"] = ast_hashes
         if scope == "task":
             ttl = DEFAULT_TASK_TTL_SECONDS if ttl_seconds is None else max(1, int(ttl_seconds))
+            task_key = session.strip() or self._instance_task_id
             metadata["task_scoped"] = True
+            metadata["task_key"] = task_key
             metadata["expires_at"] = time.time() + ttl
 
         evidence = EvidenceRef(
@@ -255,24 +262,29 @@ class RepositoryMemory:
 
         # Explicit supersedes or opt-in contradiction retirement for accepted project memories.
         if not propose and scope == "agent":
+            agent_scope = (("agent", self.agent),)
             target_ids: list[str] = []
             if supersedes:
+                prior = self.store.inspect(supersedes, allowed_scopes=agent_scope)
+                if not prior or prior["record"]["scope"] != "agent":
+                    raise ValueError("Explicit predecessor must be an accepted agent-scope memory")
                 target_ids.append(supersedes)
             elif supersede_conflicts:
                 for c in self.find_conflicts(
-                    text, files=eff_files, symbols=eff_symbols, kind=kind
+                    text, files=eff_files, symbols=eff_symbols, kind=kind, scope="agent"
                 ):
                     target_ids.append(str(c["id"]))
             if target_ids:
                 primary_id = target_ids[0]
-                prior = self.store.inspect(primary_id, allowed_scopes=self.scopes)
-                if prior and prior["record"]["status"] == "accepted":
+                prior = self.store.inspect(primary_id, allowed_scopes=agent_scope)
+                if prior and prior["record"]["status"] == "accepted" and prior["record"]["scope"] == "agent":
                     res = self.store.correct(
                         primary_id,
-                        allowed_scopes=self.scopes,
+                        allowed_scopes=agent_scope,
                         expected_revision=int(prior["record"]["revision"]),
                         new_text=text,
                         evidence=(evidence,),
+                        metadata=metadata,
                     )
                     from .vectors import purge
 
@@ -388,51 +400,78 @@ class RepositoryMemory:
             from .vectors import candidates
 
             ids, generation = candidates(self, query)
+        now = time.time()
+        fetch_limit = max(limit * 4, 25) if limit > 0 else 0
+        fetch_tokens = max(max_tokens * 4, 2400) if max_tokens > 0 else 0
         raw_result = self.store.recall(
             query,
             allowed_scopes=self.scopes,
             symbols=symbols,
             paths=effective_paths,
-            limit=limit,
-            max_tokens=max_tokens,
+            limit=fetch_limit,
+            max_tokens=fetch_tokens,
             snapshot_resolver=self.snapshot,
             semantic_ids=ids,
             semantic_generation=generation,
+            active_task_id=self._instance_task_id,
+            now_ts=now,
         )
-        # Filter expired task-scoped records & rescue comment-only edits where anchored symbol
-        # bodies are AST/hash-identical.
-        now = time.time()
-        live_items: list[RecallHit] = []
-        for hit in raw_result.items:
-            exp = (hit.record.metadata or {}).get("expires_at")
+        # Filter expired or foreign/legacy-unidentified task records & rescue comment-only edits.
+
+        def _is_hidden_task(rec) -> bool:
+            meta = rec.metadata or {}
+            exp = meta.get("expires_at")
             if isinstance(exp, (int, float)) and exp <= now:
+                return True
+            if rec.scope == "task":
+                task_key = meta.get("task_key")
+                if not task_key or task_key != self._instance_task_id:
+                    return True
+            return False
+
+        candidates: list[RecallHit] = []
+        for hit in raw_result.items:
+            if _is_hidden_task(hit.record):
                 continue
-            live_items.append(hit)
+            candidates.append(hit)
 
         still_stale: list[RecallHit] = []
         for hit in raw_result.stale:
-            exp = (hit.record.metadata or {}).get("expires_at")
-            if isinstance(exp, (int, float)) and exp <= now:
+            if _is_hidden_task(hit.record):
                 continue
-            sym_hashes = (hit.record.metadata or {}).get("symbol_hashes")
-            if isinstance(sym_hashes, dict) and symbols_still_fresh(self.root, sym_hashes):
-                live_items.append(
+            ast_hashes = (hit.record.metadata or {}).get("module_ast_hashes")
+            if isinstance(ast_hashes, dict) and evidence_still_equivalent(
+                self.root, hit.record.evidence, ast_hashes
+            ):
+                candidates.append(
                     RecallHit(
                         record=hit.record,
                         score=hit.score,
                         applicability="current",
-                        applicability_reason="symbol_body_unchanged",
+                        applicability_reason="module_ast_unchanged",
                         match_reasons=hit.match_reasons,
                     )
                 )
             else:
                 still_stale.append(hit)
 
+        candidates.sort(key=lambda h: (h.record.pinned, h.score), reverse=True)
+        selected: list[RecallHit] = []
+        used_tokens = 0
+        for hit in candidates:
+            if len(selected) >= limit:
+                break
+            est = max(1, len(hit.record.text) // 4 + 12)
+            if max_tokens > 0 and used_tokens + est > max_tokens:
+                continue
+            selected.append(hit)
+            used_tokens += est
+
         return RecallResult(
-            items=tuple(live_items[:limit]),
+            items=tuple(selected),
             stale=tuple(still_stale),
             generation=raw_result.generation,
-            estimated_tokens=raw_result.estimated_tokens,
+            estimated_tokens=used_tokens,
         )
 
     def context(self, query: str, **kwargs):
@@ -465,11 +504,13 @@ class RepositoryMemory:
         if not prior or prior["record"]["status"] != "accepted":
             raise ValueError("Only an accepted record can be corrected")
         evidence = []
+        all_paths: list[str] = []
         for item in prior["record"]["evidence"]:
             old = EvidenceRef.from_dict(item)
             snap = self.snapshot(old.file_paths)
             if any(not oid for oid in snap.file_blobs.values()):
                 raise ValueError("Missing anchor. Forget the obsolete record and save a new one.")
+            all_paths.extend(old.file_paths)
             evidence.append(
                 EvidenceRef(
                     file_paths=old.file_paths,
@@ -480,12 +521,20 @@ class RepositoryMemory:
                     source_provider="user",
                 )
             )
+        fresh_meta = dict(prior["record"].get("metadata") or {})
+        fresh_meta.pop("symbol_hashes", None)
+        fresh_ast = module_ast_hashes(self.root, all_paths) if all_paths else {}
+        if fresh_ast:
+            fresh_meta["module_ast_hashes"] = fresh_ast
+        else:
+            fresh_meta.pop("module_ast_hashes", None)
         result = self.store.correct(
             record_id,
             allowed_scopes=self.scopes,
             expected_revision=revision,
             new_text=text,
             evidence=tuple(evidence),
+            metadata=fresh_meta,
         )
 
         from .vectors import purge

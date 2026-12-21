@@ -4,7 +4,7 @@
 
 A billing agent remembers that `parseInvoice` accepts cents. Someone changes the parser to use decimals on another branch. SpecMem checks the file and symbol content before returning the old advice—withholding stale guidance automatically while keeping the original record available for inspection.
 
-**1.0.0b1 · beta**
+**1.0.0b2 · beta**
 
 Python 3.11+ · Git · SQLite · Zero third-party runtime dependencies · Apache 2.0 · macOS and Linux
 
@@ -13,7 +13,7 @@ Python 3.11+ · Git · SQLite · Zero third-party runtime dependencies · Apache
 ```sh
 uv tool install --pre specmem
 # or run without installing:
-uvx --from 'specmem==1.0.0b1' specmem install-hooks --apply
+uvx --from 'specmem==1.0.0b2' specmem install-hooks --apply
 # or add to a Python project:
 uv add --prerelease=allow specmem
 ```

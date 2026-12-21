@@ -7,6 +7,7 @@ import math
 import os
 import shutil
 import tempfile
+import time
 import warnings
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -129,10 +130,16 @@ def index(memory, force=False):
         identity = _identity(memory)
         if not force and (current := _active(folder, identity)):
             return dict(indexed=current[1]["count"], reused=True)
+    now = time.time()
     records = [
         r
         for r in memory.store.export_portable(allowed_scopes=memory.scopes)["records"]
         if r["status"] == "accepted"
+        and r.get("scope") != "task"
+        and not (
+            isinstance((r.get("metadata") or {}).get("expires_at"), (int, float))
+            and (r.get("metadata") or {})["expires_at"] <= now
+        )
     ]
     rows = []
     if records:

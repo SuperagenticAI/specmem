@@ -1,5 +1,16 @@
 # SpecMem changelog
 
+## 1.0.0b2 · beta
+
+Hardened release candidate addressing all 32 independent release audit checks:
+
+- **Conservative whole-module freshness (`specmem.freshness`, `specmem.repository`, `specmem.dream`, `specmem.core`):** Replaced partial symbol-window rescue with whole-module Python AST equality (exact byte checks for non-Python files and multi-file anchors), recomputed/cleared AST fingerprints on every `correct()`, and enforced `max_tokens` budgets on rescued hits.
+- **Task isolation & expiry (`specmem.repository`, `specmem.vectors`, `specmem.core`, `specmem.mcp`):** Bound `scope="task"` records to active task/session handles so concurrent or new handles never see another task's temporary overrides, filtered expired rows before ranking limits and embedding calls, excluded task records from portable exports, enforced `scope="task"` on task-local phrases even when overridden, and tagged unanchored MCP proposals.
+- **Strict contradiction policy:** Required opposite polarity in `find_conflicts()` so compatible additive rules are never retired, and retired direct opposite-polarity contradictions on `accept_proposal()`.
+- **Safe config installation (`specmem.hooks`):** Preserved existing hook lists (`SessionStart`), refused to overwrite unparseable JSON/TOML or colliding `[mcp_servers.specmem]` tables, rejected symlinked config paths, and wrote atomically.
+- **FTS5 event integrity & MCP resilience (`specmem.events`, `specmem.mcp`):** Passed original text to FTS5 `'delete'` commands (passing `integrity-check`), added `prune_expired()`, and added full boundary validation + exception guards on MCP requests.
+- **Fast & accurate incremental symbol graph (`specmem.graph`, `specmem.guidance`):** Cached unresolved import expressions with an `lstat` fast-path (cutting 5,000-file warm graph time from ~428 ms to ~38 ms and immediately resolving newly added dependencies), and fixed frontmatter parsing for description-only `SKILL.md` files.
+
 ## 1.0.0b1 · beta
 
 - **Pure-Python Git blob SHA-1 & symbol-body freshness (`specmem.freshness`):** Eliminated per-file `git hash-object` subprocess calls during `snapshot()`, and added Python AST + multi-language comment-stripped symbol hashing so comment-only edits do not falsely invalidate anchored memories while real logic changes still withhold stale advice.

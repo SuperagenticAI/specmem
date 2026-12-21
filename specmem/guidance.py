@@ -146,7 +146,9 @@ def search_guidance(
         meta, body = _parse_frontmatter(text)
         if kind == "skill":
             skill_name = meta.get("name") or path.parent.name
-            desc = meta.get("description") or body.strip().splitlines()[0] if body.strip() else ""
+            desc = meta.get("description") or (
+                body.strip().splitlines()[0] if body.strip() else ""
+            )
             haystack = f"{skill_name} {desc} {name}".casefold()
             hits = sum(t in haystack for t in terms)
             if hits:

@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 from . import RepositoryMemory, __version__
-from .freshness import is_task_local_instruction
+from .freshness import extract_candidate_anchors, is_task_local_instruction
 
 TOOLS = [
     {
@@ -89,22 +89,42 @@ def handle(memory, request, *, code=False):
         name = params.get("name") if isinstance(params, dict) else None
         args = params.get("arguments") if isinstance(params, dict) else None
         allowed_propose_keys = {"text", "files", "symbols", "scope", "ttl_seconds"}
-        valid_args = (
-            isinstance(args, dict)
-            and (
-                (
-                    name == "propose"
-                    and "text" in args
-                    and set(args).issubset(allowed_propose_keys)
-                    and isinstance(args["text"], str)
-                    and 1 <= len(args["text"]) <= 4000
-                )
-                or (
-                    name != "propose"
-                    and set(args) == {"query"}
-                    and isinstance(args["query"], str)
-                    and len(args["query"]) <= 2000
-                )
+        def _valid_propose_args(a: dict) -> bool:
+            if "text" not in a or not set(a).issubset(allowed_propose_keys):
+                return False
+            if not isinstance(a["text"], str) or not (1 <= len(a["text"]) <= 4000):
+                return False
+            if "files" in a:
+                f = a["files"]
+                if (
+                    not isinstance(f, list)
+                    or len(f) > 8
+                    or not all(isinstance(x, str) and 1 <= len(x) <= 400 for x in f)
+                ):
+                    return False
+            if "symbols" in a:
+                s = a["symbols"]
+                if (
+                    not isinstance(s, list)
+                    or len(s) > 8
+                    or not all(isinstance(x, str) and 1 <= len(x) <= 160 for x in s)
+                ):
+                    return False
+            if "scope" in a and a["scope"] not in ("agent", "task"):
+                return False
+            if "ttl_seconds" in a:
+                ttl = a["ttl_seconds"]
+                if isinstance(ttl, bool) or not isinstance(ttl, int) or not (60 <= ttl <= 86400):
+                    return False
+            return True
+
+        valid_args = isinstance(args, dict) and (
+            (name == "propose" and _valid_propose_args(args))
+            or (
+                name != "propose"
+                and set(args) == {"query"}
+                and isinstance(args["query"], str)
+                and len(args["query"]) <= 2000
             )
         )
         if (
@@ -120,13 +140,17 @@ def handle(memory, request, *, code=False):
             elif name == "recall":
                 data = memory.context(args["query"])
             else:
-                req_files = args.get("files") or ()
-                req_symbols = args.get("symbols") or ()
-                req_scope = str(
-                    args.get("scope")
-                    or ("task" if is_task_local_instruction(args["text"]) else "agent")
-                )
+                req_files = list(args.get("files") or ())
+                req_symbols = list(args.get("symbols") or ())
+                if is_task_local_instruction(args["text"]):
+                    req_scope = "task"
+                else:
+                    req_scope = str(args.get("scope") or "agent")
                 req_ttl = args.get("ttl_seconds")
+                inferred_files = req_files
+                if not inferred_files:
+                    inferred_files, _ = extract_candidate_anchors(memory.root, args["text"])
+                extra_meta = {"unanchored": True} if not inferred_files else None
                 row = memory.remember(
                     args["text"],
                     files=req_files,
@@ -137,6 +161,7 @@ def handle(memory, request, *, code=False):
                     provider="mcp",
                     kind="observation",
                     auto_anchor=True,
+                    extra_metadata=extra_meta,
                 )
                 data = {"id": row.id, "status": row.status} if row else {"status": "suppressed"}
             result = {"content": [{"type": "text", "text": json.dumps(data)}]}
@@ -176,6 +201,12 @@ def main():
                     "jsonrpc": "2.0",
                     "id": None,
                     "error": {"code": -32700, "message": "Parse error"},
+                }
+            except Exception:
+                response = {
+                    "jsonrpc": "2.0",
+                    "id": None,
+                    "error": {"code": -32603, "message": "Internal error"},
                 }
             if response is not None:
                 print(json.dumps(response), flush=True)

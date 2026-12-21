@@ -142,6 +142,128 @@ def symbols_still_fresh(
     return saw_any
 
 
+_NEG_RE = re.compile(
+    r"\b(?:never|do\s+not|don't|dont|avoid|forbid|forbidden|disable|disabled|no\s+longer|stop)\b",
+    re.IGNORECASE,
+)
+_POS_RE = re.compile(
+    r"\b(?:always|must|use|prefer|enable|enabled|require|required|keep)\b",
+    re.IGNORECASE,
+)
+_TOPIC_STOPWORDS = frozenset(
+    {
+        "the", "and", "for", "with", "that", "this", "from", "into", "when", "before",
+        "use", "always", "never", "must", "should", "avoid", "prefer", "not", "dont",
+        "enable", "disable", "enabled", "disabled", "keep", "only", "run", "shipping",
+    }
+)
+
+
+def text_polarity(text: str) -> int:
+    """Return -1 for prohibitive/negative guidance, +1 for affirmative, 0 for neutral."""
+    if _NEG_RE.search(text or ""):
+        return -1
+    if _POS_RE.search(text or ""):
+        return 1
+    return 0
+
+
+def is_direct_contradiction(
+    text_a: str,
+    text_b: str,
+    *,
+    shared_anchors: bool = False,
+    min_jaccard: float = 0.35,
+) -> bool:
+    """Return True only when two instructions have opposite polarity on the same topic."""
+    pol_a = text_polarity(text_a)
+    pol_b = text_polarity(text_b)
+    if pol_a == 0 or pol_b == 0 or pol_a != -pol_b:
+        return False
+    tok_a = {
+        t
+        for t in re.findall(r"[a-z0-9_]{3,}", (text_a or "").casefold())
+        if t not in _TOPIC_STOPWORDS
+    }
+    tok_b = {
+        t
+        for t in re.findall(r"[a-z0-9_]{3,}", (text_b or "").casefold())
+        if t not in _TOPIC_STOPWORDS
+    }
+    union = tok_a | tok_b
+    jaccard = (len(tok_a & tok_b) / len(union)) if union else 0.0
+    if shared_anchors:
+        return jaccard >= 0.20
+    return jaccard >= min_jaccard
+
+
+def python_module_ast_hash(root: str | Path, rel_path: str) -> str | None:
+    """Hash a whole Python module's AST (comment/whitespace-insensitive, logic/global-sensitive)."""
+    rel = Path(rel_path)
+    if rel.suffix.lower() not in {".py", ".pyi"}:
+        return None
+    if not rel_path or rel.is_absolute() or ".." in rel.parts or ".git" in rel.parts:
+        return None
+    root_path = Path(root).resolve()
+    target = root_path / rel
+    if target.is_symlink() or target.resolve() != target or not target.resolve().is_relative_to(root_path):
+        return None
+    try:
+        raw = _read(root_path, rel, MAX_FILE)
+    except OSError:
+        return None
+    if raw is None or b"\x00" in raw:
+        return None
+    try:
+        tree = ast.parse(raw.decode("utf-8"))
+    except (SyntaxError, UnicodeDecodeError):
+        return None
+    dumped = ast.dump(tree, include_attributes=False).encode("utf-8")
+    return hashlib.sha256(dumped).hexdigest()[:24]
+
+
+def module_ast_hashes(root: str | Path, paths: Iterable[str]) -> dict[str, str]:
+    """Compute whole-module Python AST hashes for all Python paths in *paths*."""
+    out: dict[str, str] = {}
+    for p in dict.fromkeys(paths):
+        digest = python_module_ast_hash(root, p)
+        if digest:
+            out[p] = digest
+    return out
+
+
+def evidence_still_equivalent(
+    root: str | Path,
+    evidence_items: Iterable[object],
+    recorded_ast_hashes: dict[str, str] | None,
+) -> bool:
+    """Return True iff EVERY anchored file is byte-identical OR Python whole-module AST-equal."""
+    if not recorded_ast_hashes:
+        return False
+    checked_any = False
+    for ev in evidence_items:
+        blobs = ev.get("file_blobs") if isinstance(ev, dict) else getattr(ev, "file_blobs", None)
+        if not isinstance(blobs, dict):
+            continue
+        for rel_path, expected_oid in blobs.items():
+            if not expected_oid:
+                continue
+            checked_any = True
+            try:
+                current_oid = git_blob_sha1(root, rel_path)
+            except ValueError:
+                return False
+            if current_oid == expected_oid:
+                continue
+            expected_ast = recorded_ast_hashes.get(rel_path)
+            if not expected_ast:
+                return False
+            current_ast = python_module_ast_hash(root, rel_path)
+            if current_ast != expected_ast:
+                return False
+    return checked_any
+
+
 _TASK_LOCAL_RE = re.compile(
     r"\b(?:"
     r"just\s+for\s+this\s+(?:pr|task|branch|commit|fix|test|run|session|debug|debugging)|"

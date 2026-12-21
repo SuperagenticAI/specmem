@@ -23,6 +23,7 @@ import json
 import re
 import sqlite3
 import threading
+import time
 import uuid
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
@@ -94,6 +95,52 @@ class RevisionConflictError(ValueError):
 
 class ScopePermissionError(PermissionError):
     """Raised when a caller attempts to write or mutate outside permitted scopes."""
+
+
+def is_exact_polarity_inversion(
+    text_a: str,
+    text_b: str,
+    *,
+    files_a: Sequence[str] = (),
+    files_b: Sequence[str] = (),
+    symbols_a: Sequence[str] = (),
+    symbols_b: Sequence[str] = (),
+) -> bool:
+    """Only retire explicit Always/Never inversions with identical context.
+
+    Other phrasing requires a reviewed predecessor. Keep the full predicate and
+    all conditions literal, including identifier case and operators.
+    """
+    norm_files_a = {str(p).strip() for p in files_a if str(p).strip()}
+    norm_files_b = {str(p).strip() for p in files_b if str(p).strip()}
+    if norm_files_a != norm_files_b:
+        return False
+    norm_syms_a = {str(s).strip() for s in symbols_a if str(s).strip()}
+    norm_syms_b = {str(s).strip() for s in symbols_b if str(s).strip()}
+    if norm_syms_a != norm_syms_b:
+        return False
+
+    cue_a, _, rest_a = text_a.strip().partition(" ")
+    cue_b, _, rest_b = text_b.strip().partition(" ")
+    if {cue_a.casefold(), cue_b.casefold()} != {"always", "never"}:
+        return False
+
+    positive, negative = (
+        (rest_a, rest_b) if cue_a.casefold() == "always" else (rest_b, rest_a)
+    )
+    positive, negative = positive.strip(), negative.strip()
+    if not positive or not negative:
+        return False
+    if positive == negative:
+        return True
+
+    # Only the prohibition may append a simple replacement recommendation.
+    body, sep, hint = negative.partition(";")
+    return bool(
+        sep
+        and body.strip() == positive
+        and re.fullmatch(r"(?:prefer|use)\s+[A-Za-z0-9_.+-]+", hint.strip(), re.IGNORECASE)
+    )
 
 
 def utc_now_iso() -> str:
@@ -1153,6 +1200,7 @@ class SpecMemStore:
         allowed_scopes: Sequence[tuple[str, str]],
         reason: str = "",
         evidence: Sequence[EvidenceRef] | None = None,
+        metadata: dict[str, Any] | None = None,
     ) -> SpecMemoryRecord:
         """Supersede an authorized memory record with optimistic revision locking."""
         cleaned_text = str(new_text or "").strip()
@@ -1206,7 +1254,13 @@ class SpecMemStore:
                             invalidated_ids.append(did)
                             queue_deriv.append(did)
 
-                meta = dict(old.metadata)
+                if metadata is not None:
+                    meta = dict(metadata)
+                else:
+                    meta = dict(old.metadata)
+                    if evidence is not None:
+                        meta.pop("symbol_hashes", None)
+                        meta.pop("module_ast_hashes", None)
                 if reason.strip():
                     meta["correction_reason"] = reason.strip()
                 meta["supersedes_id"] = old.id
@@ -1293,11 +1347,64 @@ class SpecMemStore:
                     "SELECT * FROM records WHERE id = ?", (row["id"],)
                 ).fetchone()
                 rec = self._hydrate_record(updated_row)
+                if rec.scope == "agent":
+                    rec_files = [p for e in rec.evidence for p in e.file_paths]
+                    rec_syms = [s for e in rec.evidence for s in e.symbols]
+                    peers = self._conn.execute(
+                        f"SELECT * FROM records WHERE status = 'accepted' AND scope = 'agent' "
+                        f"AND owner_id = ? AND id != ? AND {clause}",
+                        [rec.owner_id, rec.id, *scope_params],
+                    ).fetchall()
+                    superseded_ids: list[str] = []
+                    for peer_row in peers:
+                        peer = self._hydrate_record(peer_row)
+                        peer_files = [p for e in peer.evidence for p in e.file_paths]
+                        peer_syms = [s for e in peer.evidence for s in e.symbols]
+                        if is_exact_polarity_inversion(
+                            rec.text,
+                            peer.text,
+                            files_a=rec_files,
+                            files_b=peer_files,
+                            symbols_a=rec_syms,
+                            symbols_b=peer_syms,
+                        ):
+                            superseded_ids.append(peer.id)
+
+                    # Cascade supersession to any derived copies (e.g. promoted repo records)
+                    # inside allowed_scopes, matching correct().
+                    all_to_supersede: list[str] = []
+                    visited_sup = set(superseded_ids)
+                    queue_sup = list(superseded_ids)
+                    while queue_sup:
+                        sid = queue_sup.pop(0)
+                        all_to_supersede.append(sid)
+                        derivs = self._conn.execute(
+                            f"SELECT r.id FROM relations rel JOIN records r ON r.id = rel.source_id "
+                            f"WHERE rel.target_id = ? AND rel.relation = 'derived_from' "
+                            f"AND r.status NOT IN ('deleted', 'retracted', 'superseded') AND {clause}",
+                            [sid, *scope_params],
+                        ).fetchall()
+                        for drow in derivs:
+                            did = str(drow["id"])
+                            if did not in visited_sup:
+                                visited_sup.add(did)
+                                queue_sup.append(did)
+
+                    for sid in all_to_supersede:
+                        self._conn.execute(
+                            "UPDATE records SET status = 'superseded', superseded_by = ?, "
+                            "updated_at = ? WHERE id = ?",
+                            (rec.id, now, sid),
+                        )
+                    self._pending_fts_deletes = all_to_supersede
                 self._bump_generation_tx()
                 self._conn.execute("COMMIT")
             except Exception:
                 self._conn.execute("ROLLBACK")
                 raise
+            for sid in getattr(self, "_pending_fts_deletes", ()):
+                self._fts_delete(sid)
+            self._pending_fts_deletes = []
             self._fts_upsert(rec.id, rec.text, rec.tags, rec.evidence)
             return rec
 
@@ -1343,6 +1450,13 @@ class SpecMemStore:
                 if rec.scope == "repo":
                     self._conn.execute("COMMIT")
                     return {"record": rec.to_dict(), "already_shared": True}
+                if rec.scope != "agent":
+                    raise ValueError(
+                        f"Only durable agent memories can be promoted to repo scope (current scope: {rec.scope})"
+                    )
+                exp = (rec.metadata or {}).get("expires_at")
+                if isinstance(exp, (int, float)) and exp <= time.time():
+                    raise ValueError("Expired memory cannot be promoted to repo scope")
 
                 source_key = f"promote:{rec.id}:r{rec.revision}"
                 existing = self._conn.execute(
@@ -1607,6 +1721,8 @@ class SpecMemStore:
         snapshot_resolver: Any = None,
         semantic_ids: Sequence[str] = (),
         semantic_generation: int | None = None,
+        active_task_id: str | None = None,
+        now_ts: float | None = None,
     ) -> RecallResult:
         """Scoped hybrid recall (exact symbol/path + token overlap + ephemeral FTS5 RRF).
 
@@ -1692,6 +1808,15 @@ class SpecMemStore:
                     exact_hits[row["record_id"]] = int(row["cnt"])
 
             # Signal 2: Normalized lexical token overlap (scoped directly in SQL).
+            single_ident_query = (
+                bool((query or "").strip())
+                and len((query or "").strip().split()) == 1
+                and not symbols
+                and not paths
+                and len(exact_query_anchors) == 1
+                and len(lexical_query_terms) >= 2
+            )
+            min_token_matches = len(lexical_query_terms) if single_ident_query else 1
             token_hits: dict[str, int] = {}
             if lexical_query_terms:
                 placeholders = ",".join("?" for _ in lexical_query_terms)
@@ -1704,7 +1829,8 @@ class SpecMemStore:
                     [*list(lexical_query_terms), *scope_params],
                 ).fetchall()
                 for row in rows:
-                    token_hits[row["record_id"]] = int(row["cnt"])
+                    if int(row["cnt"]) >= min_token_matches:
+                        token_hits[row["record_id"]] = int(row["cnt"])
 
             # Signal 3: Ephemeral in-memory FTS5 BM25 ranking (filtered to permitted IDs).
             fts_ranked: list[str] = []
@@ -1774,18 +1900,30 @@ class SpecMemStore:
             hydrated: list[tuple[str, SpecMemoryRecord]] = []
             needed_paths: list[str] = []
             seen_paths: set[str] = set()
-            # Hydrate a bounded candidate pool for on-demand anchor validation.
-            for rid in ranked_ids[: max(capped_limit * 6, 30)]:
+            effective_now = time.time() if now_ts is None else float(now_ts)
+            pool_cap = max(capped_limit * 6, 30)
+            # Hydrate a bounded candidate pool, filtering expired/foreign task rows BEFORE capping.
+            for rid in ranked_ids:
                 row = self._conn.execute("SELECT * FROM records WHERE id = ?", (rid,)).fetchone()
                 if row is None:
                     continue
                 rec = self._hydrate_record(row)
+                meta = rec.metadata or {}
+                exp = meta.get("expires_at")
+                if isinstance(exp, (int, float)) and exp <= effective_now:
+                    continue
+                if rec.scope == "task" and active_task_id is not None:
+                    tkey = meta.get("task_key")
+                    if not tkey or tkey != active_task_id:
+                        continue
                 hydrated.append((rid, rec))
                 for ev in rec.evidence:
                     for p in (*ev.file_blobs.keys(), *ev.file_paths):
                         if p not in seen_paths:
                             seen_paths.add(p)
                             needed_paths.append(p)
+                if len(hydrated) >= pool_cap:
+                    break
 
             effective_snapshot = repo_snapshot
             if snapshot_resolver is not None and needed_paths:
@@ -1862,7 +2000,17 @@ class SpecMemStore:
                     f"SELECT * FROM records WHERE {status} AND {clause} ORDER BY created_at, id",
                     args,
                 )
-                records = [self._hydrate_record(row).to_dict() for row in rows]
+                records = []
+                now_ts = time.time()
+                for row in rows:
+                    rec_dict = self._hydrate_record(row).to_dict()
+                    if not include_history:
+                        if rec_dict.get("scope") == "task":
+                            continue
+                        exp = (rec_dict.get("metadata") or {}).get("expires_at")
+                        if isinstance(exp, (int, float)) and exp <= now_ts:
+                            continue
+                    records.append(rec_dict)
             finally:
                 self._conn.execute("ROLLBACK")
         return {

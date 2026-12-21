@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "specmem"
-version = "1.0.0b1"
+version = "1.0.0b2"
 description = "Git-aware, local memory for coding agents"
 requires-python = ">=3.11"
 license = "Apache-2.0"

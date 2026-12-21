@@ -47,6 +47,12 @@ class SessionEventLog:
             USING fts5(text, content='session_events', content_rowid='id')
             """
         )
+        user_version = int(self._conn.execute("PRAGMA user_version").fetchone()[0])
+        if user_version < 2:
+            self._conn.execute(
+                "INSERT INTO session_events_fts(session_events_fts) VALUES('rebuild')"
+            )
+            self._conn.execute("PRAGMA user_version = 2")
         self._conn.commit()
 
     def close(self) -> None:
@@ -113,22 +119,40 @@ class SessionEventLog:
         }
 
     def forget_session(self, session_id: str) -> int:
-        ids = [
-            r[0]
-            for r in self._conn.execute(
-                "SELECT id FROM session_events WHERE repo_id = ? AND agent = ? AND session_id = ?",
-                (self.repo_id, self.agent, session_id),
-            ).fetchall()
-        ]
-        if not ids:
+        rows = self._conn.execute(
+            "SELECT id, text FROM session_events WHERE repo_id = ? AND agent = ? AND session_id = ?",
+            (self.repo_id, self.agent, session_id),
+        ).fetchall()
+        if not rows:
             return 0
         self._conn.executemany(
-            "INSERT INTO session_events_fts(session_events_fts, rowid, text) VALUES ('delete', ?, '')",
-            [(i,) for i in ids],
+            "INSERT INTO session_events_fts(session_events_fts, rowid, text) VALUES ('delete', ?, ?)",
+            rows,
         )
         self._conn.execute(
             "DELETE FROM session_events WHERE repo_id = ? AND agent = ? AND session_id = ?",
             (self.repo_id, self.agent, session_id),
         )
         self._conn.commit()
-        return len(ids)
+        return len(rows)
+
+    def prune_expired(self) -> int:
+        now = time.time()
+        rows = self._conn.execute(
+            "SELECT id, text FROM session_events WHERE repo_id = ? AND agent = ? "
+            "AND expires_at IS NOT NULL AND expires_at <= ?",
+            (self.repo_id, self.agent, now),
+        ).fetchall()
+        if not rows:
+            return 0
+        self._conn.executemany(
+            "INSERT INTO session_events_fts(session_events_fts, rowid, text) VALUES ('delete', ?, ?)",
+            rows,
+        )
+        self._conn.execute(
+            "DELETE FROM session_events WHERE repo_id = ? AND agent = ? "
+            "AND expires_at IS NOT NULL AND expires_at <= ?",
+            (self.repo_id, self.agent, now),
+        )
+        self._conn.commit()
+        return len(rows)

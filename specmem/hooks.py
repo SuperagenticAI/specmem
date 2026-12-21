@@ -8,7 +8,10 @@ without silent auto-memory bloat or prompt-cache thrash.
 from __future__ import annotations
 
 import json
+import os
 import shlex
+import tempfile
+import tomllib
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -155,9 +158,39 @@ def _deep_merge(base: dict[str, Any], patch: dict[str, Any]) -> dict[str, Any]:
     for k, v in patch.items():
         if isinstance(v, dict) and isinstance(out.get(k), dict):
             out[k] = _deep_merge(out[k], v)
+        elif isinstance(v, list) and isinstance(out.get(k), list):
+            merged = list(out[k])
+            for item in v:
+                if item not in merged:
+                    merged.append(item)
+            out[k] = merged
         else:
             out[k] = v
     return out
+
+
+def _ensure_no_symlink_components(root: Path, rel_path: str) -> Path:
+    cur = root
+    for part in Path(rel_path).parts:
+        cur = cur / part
+        if cur.is_symlink():
+            raise ValueError(f"Refusing to modify symlinked config path: {rel_path}")
+    return cur
+
+
+def _atomic_write(target: Path, content: str) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".specmem-", dir=str(target.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(content)
+        os.replace(tmp_name, target)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
 
 
 def _replace_marked_block(existing: str, begin: str, end: str, block: str) -> str:
@@ -187,11 +220,12 @@ def install_hooks(
     else:
         targets = list(dict.fromkeys(h.strip().lower() for h in requested))
 
+    planned_writes: list[tuple[Path, str]] = []
     actions: list[dict[str, Any]] = []
     for harness in targets:
         plans = render_hooks(harness, repo=str(root), agent=agent)
         for plan in plans:
-            target = root / plan["path"]
+            target = _ensure_no_symlink_components(root, plan["path"])
             existed = target.exists()
             fmt = plan["format"]
             if fmt == "json_merge":
@@ -199,27 +233,54 @@ def install_hooks(
                 if existed:
                     try:
                         parsed = json.loads(target.read_text(encoding="utf-8"))
-                        if isinstance(parsed, dict):
-                            current = parsed
-                    except (OSError, json.JSONDecodeError):
-                        current = {}
+                    except (OSError, json.JSONDecodeError) as exc:
+                        raise ValueError(
+                            f"Refusing to overwrite unparseable JSON config {plan['path']}: {exc}"
+                        ) from exc
+                    if not isinstance(parsed, dict):
+                        raise ValueError(
+                            f"Refusing to overwrite non-object JSON config {plan['path']}"
+                        )
+                    current = parsed
                 merged = _deep_merge(current, plan["content"])
                 rendered = json.dumps(merged, indent=2, ensure_ascii=False) + "\n"
             elif fmt == "marked_text":
                 existing = target.read_text(encoding="utf-8") if existed else ""
+                has_markers = (
+                    plan["begin_marker"] in existing and plan["end_marker"] in existing
+                )
+                if existed and existing.strip():
+                    try:
+                        parsed_toml = tomllib.loads(existing)
+                    except tomllib.TOMLDecodeError as exc:
+                        raise ValueError(
+                            f"Refusing to overwrite unparseable TOML config {plan['path']}: {exc}"
+                        ) from exc
+                    if (
+                        not has_markers
+                        and isinstance(parsed_toml.get("mcp_servers"), dict)
+                        and "specmem" in parsed_toml["mcp_servers"]
+                    ):
+                        raise ValueError(
+                            f"Existing [mcp_servers.specmem] entry found in {plan['path']}; "
+                            "update or remove it manually before installing."
+                        )
                 rendered = _replace_marked_block(
                     existing,
                     plan["begin_marker"],
                     plan["end_marker"],
                     plan["content"],
                 )
+                try:
+                    tomllib.loads(rendered)
+                except tomllib.TOMLDecodeError as exc:
+                    raise ValueError(
+                        f"Generated TOML for {plan['path']} failed validation: {exc}"
+                    ) from exc
             else:
                 rendered = str(plan["content"])
 
-            if not dry_run:
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_text(rendered, encoding="utf-8")
-
+            planned_writes.append((target, rendered))
             actions.append(
                 {
                     "harness": harness,
@@ -232,6 +293,10 @@ def install_hooks(
                     "description": plan["description"],
                 }
             )
+
+    if not dry_run:
+        for target, rendered in planned_writes:
+            _atomic_write(target, rendered)
 
     return {
         "dry_run": dry_run,

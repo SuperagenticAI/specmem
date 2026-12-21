@@ -100,7 +100,7 @@ class SpecMemV1UpgradesTests(unittest.TestCase):
             )
             comment_res = mem.recall("parse_invoice")
             self.assertEqual(len(comment_res.items), 1)
-            self.assertEqual(comment_res.items[0].applicability_reason, "symbol_body_unchanged")
+            self.assertEqual(comment_res.items[0].applicability_reason, "module_ast_unchanged")
             self.assertEqual(len(comment_res.stale), 0)
 
             # Real logic change: must become stale and be withheld!
