@@ -38,10 +38,20 @@ specmem --agent billing install-hooks --harness claude-code --harness codex --ha
 
 ## Four local retrieval layers
 
-1. **Persistent verified memory (SQLite + FTS5 + BM25 + RRF):** Pure-Python Git blob SHA-1 freshness checks, AST/comment-insensitive symbol body hashing, task-local TTL scopes (`--scope task --ttl 3600`) so one-off instructions never leak into team policy, and contradiction detection (`--supersede-conflicts`).
+1. **Persistent verified memory (SQLite + FTS5 + BM25 + deterministic RRF):** Pure-Python Git blob SHA-1 freshness checks, AST/comment-insensitive symbol body hashing, deterministic tie-breaking invariant to record UUIDs, task-local TTL scopes (`--scope task --ttl 3600`) so one-off instructions never leak into team policy, and contradiction detection (`--supersede-conflicts`).
 2. **Live code & selective guidance (`code`, `guidance`):** Native `git grep` fast path over tracked working-tree files (including uncommitted edits) plus selective passage search over `AGENTS.md`, `CLAUDE.md`, `docs/*.md`, and `SKILL.md` frontmatter.
 3. **Incremental SQLite symbol & import graph (`graph`, `recall --expand-graph`):** Cross-file Python, TypeScript/JavaScript, Go, and Rust import graph cached incrementally in SQLite by `(path, blob_oid)`.
 4. **Opt-in raw event log & optional embeddings (`log-event`, `search-events`, `index`):** Append-only SQLite FTS5 session trajectory search (never auto-injected) and optional local disk vector indexes (flat, LanceDB, Chroma, Qdrant, AgentVectorDB). [Choose source access, a model and a storage backend](docs/retrieval.md).
+
+## Exploratory Benchmarks & Reproducibility
+
+In one independently audited exploratory evaluation of **SpecMem `1.0.0b2`** using our adaptation of 32 public [`agent-memory-bench`](https://github.com/GiulioDER/agent-memory-bench) tasks (`qwen3-coder-flash`, max 2,400 rendered chars / ~600 estimated tokens), the harness recorded **17/32 (53.1%)** successful tasks with SpecMem and **10/32 (31.2%)** without memory (**+7 improved, 0 regressed**). In the same adaptation, hosted Supermemory recorded 21/32 (65.6%), local `claude-mem` 17/32 (53.1%), local Mem0 15/32 (46.9%), ClickHouse Loom 14/32 (43.8%), and Membrick 14/32 (43.8%).
+
+These results describe one configuration and one run per task (`1.0.0` additionally fixes non-deterministic UUID tie-breaking discovered during the audit). See the full audited retrospective and step-by-step reproduction guide (including Docker Compose for server-backed tools):
+
+- [Audited B1–B4 Benchmark Summary](benchmarks/results/SUMMARY_B1_B4.md)
+- [Reproducibility Guide (CLI + Docker)](benchmarks/REPRODUCE.md)
+- [Evaluation Methodology & Comparisons](docs/evaluation.md)
 
 ## Offline consolidation (`dream`)
 

@@ -36,10 +36,14 @@ specmem --agent billing install-hooks --harness claude-code --harness codex --ha
 
 ## Four local retrieval layers
 
-1. **Persistent verified memory:** SQLite + FTS5 + BM25 + RRF, pure-Python Git blob SHA-1 freshness, AST/comment-insensitive symbol body hashing, task-local TTL (`--scope task`), and contradiction detection (`--supersede-conflicts`).
+1. **Persistent verified memory:** SQLite + FTS5 + BM25 + deterministic RRF (invariant to record UUIDs), pure-Python Git blob SHA-1 freshness, AST/comment-insensitive symbol body hashing, task-local TTL (`--scope task`), and contradiction detection (`--supersede-conflicts`).
 2. **Live code & selective guidance:** Native `git grep` fast path (`code`) plus bounded passage search (`guidance`) over `AGENTS.md`, `CLAUDE.md`, `docs/*.md`, and `SKILL.md` frontmatter.
 3. **Incremental SQLite symbol & import graph:** Cross-file Python, TypeScript/JavaScript, Go, and Rust dependency graph (`graph`, `recall --expand-graph`) cached by `(path, blob_oid)`.
 4. **Opt-in raw event log & optional embeddings:** Append-only SQLite FTS5 event search (`log-event`, `search-events`) and optional local disk vector indexes (flat, LanceDB, Chroma, Qdrant, AgentVectorDB). [Choose source access, a model and a storage backend](retrieval.md).
+
+## Exploratory benchmarks
+
+In an independently audited exploratory evaluation of SpecMem `1.0.0b2` on our adaptation of 32 public `agent-memory-bench` tasks (`qwen3-coder-flash`, 2,400-char memory budget), SpecMem recorded **17/32 (53.1%)** passing tasks vs **10/32 (31.2%)** without memory (+7 improved, 0 regressed). See [Evaluation & Benchmarks](evaluation.md) and the full [reproduction guide](https://github.com/SuperagenticAI/specmem/blob/main/benchmarks/REPRODUCE.md).
 
 ## Offline consolidation (`dream`)
 
