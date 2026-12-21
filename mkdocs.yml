@@ -1,8 +1,120 @@
+# SpecMem 1.0 Documentation — MkDocs Material Theme
+
 site_name: SpecMem
-site_description: Git-aware memory for coding agents
-theme: material
+site_description: Memory for coding agents that checks the code before answering.
+site_author: Superagentic AI
+site_url: https://superagenticai.github.io/specmem/
+repo_name: SuperagenticAI/specmem
+repo_url: https://github.com/SuperagenticAI/specmem
+edit_uri: edit/main/docs/
+copyright: Copyright &copy; 2025–2026 Superagentic AI
+
+theme:
+  name: material
+  custom_dir: docs/overrides
+  logo: assets/logo.png
+  favicon: assets/favicon.png
+
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: deep purple
+      accent: purple
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: deep purple
+      accent: purple
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+  features:
+    - navigation.instant
+    - navigation.instant.prefetch
+    - navigation.tracking
+    - navigation.tabs
+    - navigation.sections
+    - navigation.expand
+    - navigation.path
+    - navigation.indexes
+    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - search.share
+    - content.tabs.link
+    - content.code.copy
+    - content.code.annotate
+    - content.action.edit
+    - toc.follow
+
+  font:
+    text: Inter
+    code: JetBrains Mono
+
+  icon:
+    repo: fontawesome/brands/github
+    edit: material/pencil
+
+plugins:
+  - search:
+      separator: '[\s\-,:!=\[\]()"/]+|(?!\b)(?=[A-Z][a-z])|\.(?!\d)|&[lg]t;'
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
+
+extra_css:
+  - stylesheets/extra.css
+
+extra_javascript:
+  - javascripts/extra.js
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/SuperagenticAI/specmem
+    - icon: fontawesome/solid/globe
+      link: https://super-agentic.ai/specmem
+    - icon: fontawesome/solid/chart-bar
+      link: https://super-agentic.ai/benchmarks/specmem
+
 nav:
-  - SpecMem: index.md
-  - Retrieval: retrieval.md
-  - Migration: migration.md
-  - Evaluation: evaluation.md
+  - Home: index.md
+  - Getting Started:
+      - Installation: getting-started/installation.md
+      - Quick Start: getting-started/quickstart.md
+      - Migration from 0.2: migration.md
+  - User Guide:
+      - Architecture & Freshness: user-guide/architecture.md
+      - Coding Agent Integrations: user-guide/agent-integrations.md
+      - Optional Vector Retrieval: retrieval.md
+  - Reference:
+      - CLI Reference: cli/index.md
+      - Python SDK & MCP: api/index.md
+  - Benchmarks:
+      - Evaluation & Results: evaluation.md
